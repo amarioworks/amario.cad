@@ -1,0 +1,80 @@
+import js
+from pyodide.ffi import to_js
+from . import GetResult
+from ..Geometry import Point3d, _xyz
+import rhinoscriptsyntax as _rs
+class _Ref(object):
+    def __init__(self, i): self.ObjectId = i
+    def Object(self): return _rs.coercerhinoobject(self.ObjectId)
+    def Geometry(self): return _rs.coercegeometry(self.ObjectId)
+    def Curve(self): return _rs.coercecurve(self.ObjectId)
+    def Point(self): return _rs.coerce3dpoint(_rs.PointCoordinates(self.ObjectId))
+    def __getattr__(self, n): raise AttributeError('ObjRef.%s is not available in this program (surfaces and polysurfaces are not exact shapes here).' % n)
+class _Get(object):
+    def __init__(self): self._msg, self._res, self._nothing, self._opts, self._pick, self._num = 'Pick', GetResult.NoResult, False, [], None, False
+    def SetCommandPrompt(self, s): self._msg = s
+    def SetCommandPromptDefault(self, s): pass
+    def AcceptNothing(self, on=True): self._nothing = on
+    def AcceptNumber(self, on=True, zero=True): self._num = on
+    def AcceptString(self, on=True): pass
+    def AcceptEnterWhenDone(self, on=True): pass
+    def ClearCommandOptions(self): self._opts = []
+    def AddOption(self, n, v=None): self._opts.append((n, None)); return len(self._opts)
+    def _addv(self, n, t, *a): self._opts.append((n, t)); return (len(self._opts), t)
+    AddOptionToggle = AddOptionDouble = AddOptionInteger = _addv
+    def AddOptionList(self, n, items, cur=0): self._opts.append((n, None)); return len(self._opts)
+    def CommandResult(self): return 1 if self._res == GetResult.Cancel else 0
+    def Result(self): return self._res
+class GetPoint(_Get):
+    def __init__(self): _Get.__init__(self); self._base, self._pt = None, None
+    def SetBasePoint(self, p, show=True): self._base = p
+    def DrawLineFromPoint(self, p, show=True): self._base = p
+    def EnableDrawLineFromPoint(self, on=True): pass
+    def Constrain(self, *a): pass
+    def ConstrainToConstructionPlane(self, *a): pass
+    def PermitObjectSnap(self, *a): pass
+    async def Get(self, *a):
+        r = await js.CADAPI.getPoint(str(self._msg), to_js(_xyz(self._base)) if self._base is not None else None)
+        self._res = GetResult.Cancel if r is None else GetResult.Point
+        if r is not None: self._pt = Point3d(*r.to_py())
+        return self._res
+    def Point(self): return self._pt
+class GetObject(_Get):
+    def __init__(self): _Get.__init__(self); self.GeometryFilter, self.SubObjectSelect, self._pre, self._ids = 0, False, True, []
+    def __setattr__(self, k, v): object.__setattr__(self, k, v)
+    def EnablePreSelect(self, on, ignore=True): self._pre = on
+    def EnablePostSelect(self, on): pass
+    def EnableClearObjectsOnEntry(self, on): pass
+    def EnableUnselectObjectsOnExit(self, on): pass
+    def EnableHighlight(self, on): pass
+    async def GetMultiple(self, mn=1, mx=0):
+        r = await _rs.GetObjects(self._msg, int(self.GeometryFilter or 0) & 0x4000ffff, preselect=self._pre); self._ids = list(r or [])
+        self._res = GetResult.Object if self._ids else GetResult.Cancel; return self._res
+    async def Get(self):
+        r = await _rs.GetObject(self._msg, int(self.GeometryFilter or 0) & 0x4000ffff, preselect=self._pre); self._ids = [r] if r else []
+        self._res = GetResult.Object if r else GetResult.Cancel; return self._res
+    ObjectCount = property(lambda s: len(s._ids)); ObjectsWerePreselected = property(lambda s: False)
+    def Object(self, i): return _Ref(self._ids[i])
+    def Objects(self): return [_Ref(i) for i in self._ids]
+class _GetNum(_Get):
+    _d = None; _v = None
+    def SetDefaultNumber(self, n): self._d = n
+    SetDefaultInteger = SetDefaultString = SetDefaultNumber
+    def SetLowerLimit(self, *a): pass
+    SetUpperLimit = SetLowerLimit
+    async def Get(self, *a):
+        self._v = await self._ask(self._msg, self._d); self._res = GetResult.Cancel if self._v is None else self._kind; return self._res
+class GetNumber(_GetNum):
+    _kind = GetResult.Number; _ask = staticmethod(lambda m, d: _rs.GetReal(m, d))
+    def Number(self): return self._v
+class GetInteger(GetNumber):
+    _ask = staticmethod(lambda m, d: _rs.GetInteger(m, d))
+class GetString(_GetNum):
+    _kind = GetResult.String; _ask = staticmethod(lambda m, d: _rs.GetString(m, d))
+    def StringResult(self): return self._v
+    async def GetLiteralString(self): return await self.Get()
+class OptionToggle(object):
+    def __init__(self, v, off='No', on='Yes'): self.CurrentValue = self.InitialValue = v
+class OptionDouble(object):
+    def __init__(self, v, *a): self.CurrentValue = self.InitialValue = v
+OptionInteger = OptionDouble

@@ -79,8 +79,10 @@ button{cursor:pointer}
 #snapm{position:absolute;pointer-events:none;display:none;z-index:5;transform:translate(-50%,-50%)}
 #snapm i{display:block;width:11px;height:11px;border:2px solid var(--sel);background:rgba(0,0,0,.25)}
 #snapm b{position:absolute;left:14px;top:8px;font:500 11px var(--sans);background:var(--panel);border:1px solid var(--line);padding:0 4px;border-radius:2px;white-space:nowrap}
-#selbox{position:absolute;pointer-events:none;display:none;z-index:5;border:1px solid var(--ink);background:rgba(11,98,196,.12)}
-#selbox.cross{border-style:dashed}
+#piv{position:absolute;display:none;pointer-events:none;z-index:6;width:14px;height:14px;transform:translate(-50%,-50%);border:2px solid #2e9e4f;border-radius:50%;box-shadow:0 0 0 1px #fff;background:radial-gradient(circle,#2e9e4f 2px,transparent 3px)}
+#selbox{position:absolute;display:none;pointer-events:none;z-index:6;border:1px solid #1e66d0;background:rgba(40,110,230,.22)}
+#selbox::after{content:attr(data-t);position:absolute;left:0;top:100%;margin-top:3px;font:500 11px var(--sans);white-space:nowrap;background:var(--panel);color:var(--ink);padding:1px 6px;border-radius:3px}
+#selbox.cross{border:1px dashed #1f8a3a;background:rgba(50,180,80,.22)}
 #gum{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:hidden}
 #gum .gh{pointer-events:auto;cursor:pointer;stroke:#fff;stroke-width:1.5;touch-action:none}
 #dyn{position:absolute;display:none;z-index:7;gap:5px;align-items:center;font:500 12px var(--mono);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:3px 5px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25)}
@@ -101,8 +103,12 @@ button{cursor:pointer}
 .vc3{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
 .vc3 button{position:absolute;left:0;top:0;width:46px;height:46px;transform-origin:0 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--muted);background:var(--panel);color:var(--ink);font:600 9px var(--sans);letter-spacing:.04em;text-transform:uppercase;padding:0;cursor:pointer}
 .vc3 button:hover{background:var(--hi);color:#fff}
+#dyn.noprompt #dynp{display:none}
+#savedlg{width:min(440px,92vw)} #savedlg label{display:grid;gap:4px;margin:0 0 12px;font-size:13px;color:var(--muted)} #savedlg input,#savedlg select{width:100%;padding:8px;font-size:16px;border:1px solid var(--line);border-radius:4px;background:var(--field);color:var(--ink)}
 .vc3 i{position:absolute;width:8px;height:8px;background:var(--muted);opacity:.55}
-.vc3 i:hover{background:var(--hi);opacity:1}
+.vc3 i.hot{background:var(--hi);opacity:1;box-shadow:0 0 0 2px var(--hi)}
+.vcube:not([data-hot=""])[data-hot]{cursor:pointer}
+.vcube:not([data-hot=""])[data-hot] button:hover{background:var(--panel);color:var(--ink)}
 .pane .zx{position:absolute;right:90px;top:4px;font:500 11px var(--sans);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:1px 8px;opacity:.9}
 #xh{position:absolute;pointer-events:none;display:none;z-index:6;width:44px;height:44px;transform:translate(-50%,-50%);background:linear-gradient(var(--sel),var(--sel)) center/2px 100% no-repeat,linear-gradient(var(--sel),var(--sel)) center/100% 2px no-repeat;filter:drop-shadow(0 0 1px #000)}
 #selbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:8;display:none;align-items:center;gap:4px;max-width:calc(100% - 12px);overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 6px 18px rgba(0,0,0,.3);white-space:nowrap}
@@ -193,7 +199,8 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
 
 /* script editor */
 #sed{position:fixed;top:0;right:0;bottom:0;width:min(900px,58vw);z-index:40;background:var(--panel);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(0,0,0,.3);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
-#sed.wide{width:100vw}
+#sed.wide:not(.inwin){left:0!important;top:0!important;width:100vw!important;height:100vh!important}
+#sed.inwin{position:static;width:100%;height:100vh;border:0;box-shadow:none}
 #sed[hidden],#sed.away{display:none}
 #sed .gap{flex:1}
 #sedmenu{display:flex;align-items:center;gap:2px;padding:2px 6px;border-bottom:1px solid var(--line);background:var(--bg)}
@@ -231,6 +238,7 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
 #sedtabs .tb .x{padding:6px 7px 6px 0;color:var(--muted)}
 #sedtabs .plus{padding:6px 12px;color:var(--muted);font-size:15px}
 #sedcode{min-height:0;min-width:0;overflow:hidden}
+@media (min-width:821px) and (min-height:521px){#sed:not(.inwin){right:auto;bottom:auto;resize:both;overflow:hidden;min-width:420px;min-height:300px;border:1px solid var(--line);box-shadow:0 14px 44px rgba(0,0,0,.55)}#sed:not(.inwin) #sedmenu{cursor:move}}
 #sedcode .CodeMirror{height:100%;font:13px/1.5 var(--mono);background:var(--deep);color:var(--ink)}
 #sedcode .CodeMirror-gutters{background:var(--panel);border-right:1px solid var(--line)}
 #sedcode .CodeMirror-linenumber{color:var(--muted)}
@@ -285,6 +293,7 @@ html.nocube .vcube,html.noaxis .axic,html.notitles .pane .vt{display:none}
 .ucs path{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round} .ucs rect{fill:#fff;stroke:#111;stroke-width:1.5}
 .ucs text{font:700 12px var(--sans);text-anchor:middle;paint-order:stroke;stroke:rgba(255,255,255,.75);stroke-width:3px} .ucs .o{font-weight:600;font-size:11px;text-anchor:start;fill:#111}
 .ucs .x path{stroke:var(--ucx,#c62828)} .ucs .x text{fill:var(--ucx,#b71c1c)} .ucs .y path{stroke:var(--ucy,#1f7a2e)} .ucs .y text{fill:var(--ucy,#17611f)} .ucs .z path{stroke:var(--ucz,#1d4fc4)} .ucs .z text{fill:var(--ucz,#173f9e)}
+.ucs .w0 circle{fill:#fff;stroke:#444;stroke-width:1.5} .ucs .w0 path{stroke:#444;stroke-width:1} .ucs .w0 .o{font-weight:500;font-size:10px}
 .ucs .off path{fill:#d32f2f;stroke:#fff;stroke-width:1.5} .ucs .off text[text-anchor=end]{text-anchor:end}
 .axic{position:absolute;left:6px;bottom:6px;width:60px;height:60px;pointer-events:none;overflow:visible}
 .axic line{stroke:#4a4a4a;stroke-width:1.2}
@@ -562,7 +571,7 @@ svg path.hi{fill:#3f78d8;stroke:none} svg path.hi.bk{fill:#c98a1b}
   <div id="sedmenu">
     <details class="menu"><summary>File</summary><div><button type="button" data-act="new">New script</button><button type="button" data-act="open">Open file…</button><button type="button" data-act="save">Save <kbd>Ctrl+S</kbd></button><button type="button" data-act="saveas">Save as…</button><button type="button" data-act="closetab">Close tab</button><button type="button" data-act="exit">Close Script Editor</button></div></details>
     <details class="menu"><summary>Edit</summary><div><button type="button" data-act="undo">Undo <kbd>Ctrl+Z</kbd></button><button type="button" data-act="redo">Redo <kbd>Ctrl+Y</kbd></button><button type="button" data-act="comment">Toggle comment <kbd>Ctrl+/</kbd></button><button type="button" data-act="selectall">Select all</button></div></details>
-    <details class="menu"><summary>View</summary><div><button type="button" data-act="browser">Toggle browser panel</button><button type="button" data-act="terminal">Terminal tray</button><button type="button" data-act="problems">Problems tray</button><button type="button" data-act="wide">Toggle wide editor</button></div></details>
+    <details class="menu"><summary>View</summary><div><button type="button" data-act="browser">Toggle browser panel</button><button type="button" data-act="terminal">Terminal tray</button><button type="button" data-act="problems">Problems tray</button><button type="button" data-act="wide">Toggle wide editor</button><button type="button" data-act="inside">Own window / inside the page</button></div></details>
     <details class="menu"><summary>Help</summary><div><button type="button" data-act="functions">List supported functions</button></div></details>
     <span class="gap"></span><span id="sedfile"></span><button type="button" data-act="exit" class="ic" aria-label="Close script editor">✕</button>
   </div>

@@ -1,7 +1,7 @@
 import ast, asyncio, inspect, sys, traceback, js
 _ASK = {'GetPoint', 'GetPoints', 'GetReal', 'GetInteger', 'GetString', 'GetObject', 'GetObjects', 'GetBoolean', 'GetDistance', 'GetAngle',
-        'GetLine', 'GetRectangle', 'GetPointOnCurve', 'GetCurveObject', 'GetLayer', 'ListBox', 'ComboListBox', 'StringBox', 'RealBox', 'IntegerBox', 'EditBox', 'Command'}
-_UI = {'ShowModal', 'ShowModalAsync', 'ShowDialog', 'ShowSemiModal'}
+        'GetLine', 'GetRectangle', 'GetPointOnCurve', 'GetCurveObject', 'GetLayer', 'ListBox', 'ComboListBox', 'StringBox', 'RealBox', 'IntegerBox', 'EditBox', 'Command', 'SaveFileName'}
+_UI = {'ShowModal', 'ShowModalAsync', 'ShowDialog', 'ShowSemiModal', 'Get', 'GetMultiple', 'GetLiteralString', 'RunScript'}
 async def _aw(x):
     return (await x) if inspect.isawaitable(x) else x
 def _bg(x):

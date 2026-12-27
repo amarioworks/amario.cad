@@ -1,0 +1,14 @@
+import os as _o, shutil as _s
+class Path(object):
+    Combine = staticmethod(lambda *a: _o.path.join(*a)); GetFileName = staticmethod(_o.path.basename); GetDirectoryName = staticmethod(_o.path.dirname); GetExtension = staticmethod(lambda p: _o.path.splitext(p)[1])
+    GetFileNameWithoutExtension = staticmethod(lambda p: _o.path.splitext(_o.path.basename(p))[0]); GetFullPath = staticmethod(_o.path.abspath); GetTempPath = staticmethod(lambda: '/tmp'); DirectorySeparatorChar = '/'
+def _r(p, m='r'):
+    with open(p, m) as f: return f.read()
+def _w(p, d, m='w'):
+    with open(p, m) as f: f.write(d)
+class File(object):
+    Exists = staticmethod(_o.path.isfile); Delete = staticmethod(lambda p: _o.path.exists(p) and _o.remove(p)); ReadAllText = staticmethod(lambda p, *a: _r(p)); ReadAllLines = staticmethod(lambda p, *a: _r(p).splitlines()); ReadAllBytes = staticmethod(lambda p: _r(p, 'rb'))
+    WriteAllText = staticmethod(lambda p, t, *a: _w(p, t)); WriteAllLines = staticmethod(lambda p, l, *a: _w(p, '\n'.join(l) + '\n')); WriteAllBytes = staticmethod(lambda p, b: _w(p, bytes(b), 'wb')); AppendAllText = staticmethod(lambda p, t, *a: _w(p, t, 'a')); Copy = staticmethod(lambda a, b, *c: _s.copy(a, b))
+class Directory(object):
+    Exists = staticmethod(_o.path.isdir); CreateDirectory = staticmethod(lambda p: _o.makedirs(p, exist_ok=True)); GetFiles = staticmethod(lambda p, *a: [_o.path.join(p, f) for f in sorted(_o.listdir(p)) if _o.path.isfile(_o.path.join(p, f))])
+def __getattr__(name): raise AttributeError('System.IO.%s is not available in this program. Path, File and Directory are.' % name)

@@ -1,0 +1,14 @@
+# work that Rhino would spread over several processor cores simply runs in order here
+class Parallel(object):
+    @staticmethod
+    def For(a, b, f):
+        for i in range(a, b): f(i)
+    @staticmethod
+    def ForEach(items, f):
+        for i in items: f(i)
+class Task(object):
+    def __init__(self, f=None): self.f, self.Result = f, None
+    def Start(self): self.Result = self.f()
+    def Wait(self, *a): return True
+    @staticmethod
+    def Run(f): t = Task(f); t.Start(); return t

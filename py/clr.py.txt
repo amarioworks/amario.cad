@@ -1,1 +1,8 @@
-raise ImportError("'clr' is part of Rhino itself and is not available in this program. Scripts here can use rhinoscriptsyntax, scriptcontext and basic Rhino.Geometry.")
+# .NET's loader: nothing to load here, so these do nothing
+def AddReference(*a): pass
+AddReferenceByName = AddReferenceByPartialName = AddReferenceToFile = AddReferenceToFileAndPath = AddReference
+def GetClrType(t): return t
+class StrongBox(object):
+    def __class_getitem__(cls, i): return cls
+    def __init__(self, v=None): self.Value = v
+Reference = StrongBox

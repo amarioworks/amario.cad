@@ -56,7 +56,8 @@ def coerceplane(plane, raise_on_bad_input=False): return plane if isinstance(pla
 def WorldXYPlane(): return Plane.WorldXY
 def WorldYZPlane(): return Plane.WorldYZ
 def WorldZXPlane(): return Plane.WorldZX
-def ViewCPlane(view=None, plane=None): return Plane.WorldXY
+def ViewCPlane(view=None, plane=None):
+    p = _py(_c.cplane(view, to_js([list(map(float, _f3(q))) for q in (plane.Origin, plane.XAxis, plane.YAxis)]) if plane is not None else None)); return Plane(p[0], p[1], p[2])
 def PlaneFromNormal(origin, normal, xaxis=None):
     if xaxis is None: return Plane(origin, normal)
     n = Vector3d(*_f3(normal)); return Plane(origin, xaxis, Vector3d.CrossProduct(n, xaxis))
@@ -186,7 +187,8 @@ def ObjectName(object_id, name=None):
     for i in object_id: _c.objectName(i, name)
     return len(list(object_id))
 def ObjectColor(object_ids, color=None):
-    i = object_ids if isinstance(object_ids, str) else list(object_ids)[0]; return LayerColor(_c.objectLayer(i, None))
+    if color is not None and not isinstance(object_ids, str): return sum(1 for i in object_ids if ObjectColor(i, color) is not None)
+    i = object_ids if isinstance(object_ids, str) else list(object_ids)[0]; r = _c.objColor(i, _color(color)); return None if r is None else _rgb(r)
 def AllObjects(select=False, include_lights=False, include_grips=False, include_references=False):
     r = _py(_c.all())
     if select: _c.select(_ids(r))
@@ -360,7 +362,7 @@ MeshVolume = lambda object_ids: [1, SurfaceVolume(object_ids if isinstance(objec
 # ---- views
 def ZoomExtents(view=None, all=False): _c.zoom()
 def ZoomSelected(view=None, all=False): _c.zoomSel()
-def CurrentView(view=None, return_name=True): return _c.view()
+def CurrentView(view=None, return_name=True): return _c.setView(view)
 def ViewNames(return_names=True, view_type=0): return ['Top', 'Perspective', 'Front', 'Right']
 
 # ---- asking the user (these wait for input on the command line)
@@ -409,12 +411,15 @@ async def ListBox(items, message=None, title=None, default=None): return await _
 ComboListBox = ListBox
 async def GetLayer(title='Select Layer', layer=None, show_new_button=False, show_set_current=False): return await _c.getOption(title, to_js(LayerNames()))
 async def GetObject(message=None, filter=0, preselect=False, select=False, custom_filter=None, subobjects=False):
+    if preselect:
+        s = [i for i in _py(_c.selected()) if not filter or (ObjectType(i) & filter)]
+        if s: return s[0]
     return await _c.getObjects(message or 'Select object', True)
 async def GetCurveObject(message=None, preselect=False, select=False):
     i = await _c.getObjects(message or 'Select curve', True); return None if i is None else (i, False, 0, CurveStartPoint(i), 0.0, 'Perspective')
 async def GetObjects(message=None, filter=0, group=True, preselect=False, select=False, objects=None, minimum_count=1, maximum_count=0, custom_filter=None):
     if preselect:
-        s = _py(_c.selected())
+        s = [i for i in _py(_c.selected()) if not filter or (ObjectType(i) & filter) or (filter & 24 and ObjectType(i) == 1073741824)]
         if s: return s
     r = _py(await _c.getObjects(message or 'Select objects', False))
     if r and filter: r = [i for i in r if (ObjectType(i) & filter) or (filter & 24 and ObjectType(i) == 1073741824)] or None
@@ -422,6 +427,88 @@ async def GetObjects(message=None, filter=0, group=True, preselect=False, select
     return r
 async def Command(commandString, echo=True): return bool(await _c.command(str(commandString)))
 def OpenFileName(title=None, filter=None, folder=None, filename=None, extension=None): print('OpenFileName is not available in this program.'); return None
-SaveFileName = BrowseForFolder = OpenFileName
+BrowseForFolder = OpenFileName
 def GetColor(color=(0, 0, 0)): return None
 def LastCommandName(): return ''
+
+# ---- more of rhinoscriptsyntax used by real scripts
+class filter(object):
+    allobjects, point, pointcloud, curve, surface, polysurface, mesh, light, annotation, instance, textdot, grip, detail, hatch, morph, cage, phantom, clippingplane, extrusion = 0, 1, 2, 4, 8, 16, 32, 256, 512, 4096, 8192, 16384, 32768, 65536, 131072, 134217728, 268435456, 536870912, 1073741824
+class _Geo(object):
+    """What coercecurve, coercegeometry and coercerhinoobject give back: the object's id with the common read-only members."""
+    def __init__(self, i): self.Id = i
+    IsClosed = property(lambda s: bool(IsCurveClosed(s.Id))); PointAtStart = property(lambda s: CurveStartPoint(s.Id)); PointAtEnd = property(lambda s: CurveEndPoint(s.Id)); Domain = property(lambda s: _Dom(*CurveDomain(s.Id)))
+    Name = property(lambda s: ObjectName(s.Id)); ObjectType = property(lambda s: ObjectType(s.Id)); Geometry = property(lambda s: s); Attributes = property(lambda s: s)
+    def GetLength(self, *a): return CurveLength(self.Id)
+    def PointAt(self, t): return EvaluateCurve(self.Id, t)
+    def ClosestPoint(self, p, *a): return (True, CurveClosestPoint(self.Id, p))
+    def GetBoundingBox(self, *a): b = BoundingBox(self.Id); return _BBox(b[0], b[6])
+    def IsLinear(self, *a): return bool(IsLine(self.Id))
+    def IsPolyline(self): return bool(IsPolyline(self.Id) or IsLine(self.Id))
+    def GetUserString(self, k): return GetUserText(self.Id, k)
+    def Select(self, on=True): SelectObject(self.Id) if on else UnselectObject(self.Id)
+    def __str__(self): return self.Id
+    def __getattr__(self, n):
+        if n.startswith('__'): raise AttributeError(n)
+        raise AttributeError('%s is not available on geometry in this program. Solids here are meshes, not exact Rhino surfaces, so Brep, face and edge calls do not work.' % n)
+class _Dom(object):
+    def __init__(self, a, b): self.T0 = self.Min = a; self.T1 = self.Max = b; self.Mid = (a + b) / 2.0; self.Length = b - a
+    def __getitem__(self, i): return (self.T0, self.T1)[i]
+def coercecurve(id, segment_index=-1, raise_if_missing=False): return _Geo(id) if isinstance(id, str) and IsCurve(id) else None
+def coercegeometry(id, raise_if_missing=False): return _Geo(id) if isinstance(id, str) and IsObject(id) else None
+def coercerhinoobject(object_id, raise_if_bad_input=False, raise_if_missing=False): return coercegeometry(object_id)
+def coercebrep(id, raise_if_missing=False): return _Geo(id) if isinstance(id, str) and IsBrep(id) else None
+def coercecolor(c, raise_if_bad_input=False):
+    from System.Drawing import Color
+    if c is None: return None
+    if isinstance(c, int): return Color.FromArgb(c)
+    return Color(*list(c)[:3])
+def _walk(curve_id):
+    p = CurvePoints(curve_id)
+    if IsCurveClosed(curve_id) and p[0].DistanceTo(p[-1]) > 1e-9: p = p + [p[0]]
+    s = [0.0]
+    for i in range(1, len(p)): s.append(s[-1] + p[i - 1].DistanceTo(p[i]))
+    return p, s
+def EvaluateCurve(curve_id, t, segment_index=-1):
+    p, s = _walk(curve_id); t = max(0.0, min(s[-1], float(t)))
+    for i in range(1, len(p)):
+        if t <= s[i] + 1e-12:
+            L = s[i] - s[i - 1]; f = 0.0 if L < 1e-12 else (t - s[i - 1]) / L
+            return Point3d(*[p[i - 1][k] + (p[i][k] - p[i - 1][k]) * f for k in range(3)])
+    return p[-1]
+def CurveParameter(curve_id, parameter): d = CurveDomain(curve_id); return d[0] + (d[1] - d[0]) * float(parameter)
+def CurveNormalizedParameter(curve_id, parameter): d = CurveDomain(curve_id); return (float(parameter) - d[0]) / (d[1] - d[0])
+def CurveClosestPoint(curve_id, test_point, segment_index=-1):
+    p, s = _walk(curve_id); q = _f3(test_point); best = (1e300, 0.0)
+    for i in range(1, len(p)):
+        a, b = p[i - 1], p[i]; d = [b[k] - a[k] for k in range(3)]; L = sum(x * x for x in d)
+        f = 0.0 if L < 1e-18 else max(0.0, min(1.0, sum((q[k] - a[k]) * d[k] for k in range(3)) / L)); e = sum((a[k] + d[k] * f - q[k]) ** 2 for k in range(3))
+        if e < best[0]: best = (e, s[i - 1] + (s[i] - s[i - 1]) * f)
+    return best[1]
+def CurveTangent(curve_id, parameter, segment_index=-1):
+    p, s = _walk(curve_id); i = next((i for i in range(1, len(p)) if parameter <= s[i] + 1e-12), len(p) - 1); v = p[i] - p[i - 1]; v = Vector3d(v[0], v[1], v[2]); v.Unitize(); return v
+def ConvertCurveToPolyline(curve_id, angle_tolerance=5.0, tolerance=0.01, delete_input=False, min_edge_length=0, max_edge_length=0):
+    p, s = _walk(curve_id); n = _c.addPolyline(to_js([_f3(q) for q in (p[:-1] if IsCurveClosed(curve_id) else p)]), bool(IsCurveClosed(curve_id))); _c.objectLayer(n, _c.objectLayer(curve_id, None))
+    if delete_input: DeleteObject(curve_id)
+    return n
+def RemoveObjectFromGroup(object_id, group_name): return bool(_c.leaveGroup(_ids(object_id)))
+def RemoveObjectsFromGroup(object_ids, group_name): return int(_c.leaveGroup(_ids(object_ids)))
+def RemoveObjectFromAllGroups(object_id): return bool(_c.leaveGroup(_ids(object_id)))
+def LayerLinetype(layer, linetype=None): return _c.layerMore(layer, 'ltype', linetype)
+def LayerPrintWidth(layer, width=None): return _c.layerMore(layer, 'pw', None if width is None else float(width))
+def LayerPrintColor(layer, color=None): return LayerColor(layer)
+def PurgeLayer(layer): return bool(_c.purgeLayer(layer))
+def BlockObjects(block_name): return _py(_c.blockSample(block_name)) or []
+def ViewDisplayMode(view=None, mode=None): return _c.display(view, mode)
+def ViewCameraTarget(view=None, camera=None, target=None):
+    r = _py(_c.camera(view, _p(camera) if camera is not None else None, _p(target) if target is not None else None)); return [Point3d(*r[0]), Point3d(*r[1])]
+def ViewCamera(view=None, camera_location=None): return ViewCameraTarget(view, camera_location)[0]
+def ViewTarget(view=None, target=None): return ViewCameraTarget(view, None, target)[1]
+def ZoomBoundingBox(bounding_box, view=None, all=False):
+    p = [_f3(q) for q in bounding_box]; _c.zoomBox(to_js([min(q[i] for q in p) for i in range(3)]), to_js([max(q[i] for q in p) for i in range(3)]))
+def WorkingFolder(folder=None): return '/files'
+async def SaveFileName(title=None, filter=None, folder=None, filename=None, extension=None):
+    ext = (extension or '').lstrip('.'); n = await _c.fileName(title or 'Save as', filename or 'file' + ('.' + ext if ext else ''))
+    if not n: return None
+    if ext and '.' not in n: n += '.' + ext
+    return '/files/' + n.replace('/', '_')

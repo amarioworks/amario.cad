@@ -1,0 +1,3 @@
+class GetResult(object): NoResult, Cancel, Nothing, Option, Number, Color, Undo, Miss, Point, Object, String = 'NoResult', 'Cancel', 'Nothing', 'Option', 'Number', 'Color', 'Undo', 'Miss', 'Point', 'Object', 'String'
+class RhinoGet(object): pass
+from . import Custom

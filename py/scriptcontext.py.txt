@@ -5,8 +5,36 @@ def escape_test(throw_exception=True, reset=False): return False
 def _rs():
     import rhinoscriptsyntax as rs
     return rs
-class _Views(object):
+class _View(object):
+    class _VP(object):
+        CameraLocation = property(lambda s: _rs().ViewCamera()); CameraTarget = property(lambda s: _rs().ViewTarget())
+        def _cz(s): c, g = _rs().ViewCameraTarget(); v = _rs().VectorCreate(c, g); v.Unitize(); return v
+        CameraZ = property(_cz); CameraDirection = property(lambda s: _rs().VectorCreate(s.CameraTarget, s.CameraLocation))
+        def ConstructionPlane(s): return _rs().ViewCPlane()
+        def SetConstructionPlane(s, p): _rs().ViewCPlane(None, p)
+        Name = property(lambda s: _rs().CurrentView())
+        def ZoomExtents(self): _rs().ZoomExtents(); return True
+        def ZoomBoundingBox(self, b): _rs().ZoomBoundingBox(b.GetCorners()); return True
+    ActiveViewport = MainViewport = _VP()
     def Redraw(self): pass
+class _Views(object):
+    RedrawEnabled = True; ActiveView = _View()
+    def Redraw(self): pass
+class _Layer(object):
+    def __init__(self, i, name): self.Index, self.Name, self.FullPath = i, name, name
+    Color = property(lambda s: _rs().coercecolor(_rs().LayerColor(s.Name)), lambda s, c: _rs().LayerColor(s.Name, c))
+    IsVisible = property(lambda s: _rs().LayerVisible(s.Name), lambda s, v: _rs().LayerVisible(s.Name, v))
+class _Layers(object):
+    def _all(self): return [_Layer(i, n) for i, n in enumerate(_rs().LayerNames())]
+    def __iter__(self): return iter(self._all())
+    def __len__(self): return len(self._all())
+    def __getitem__(self, i): return self._all()[i]
+    Count = property(lambda s: len(s._all())); CurrentLayer = property(lambda s: [l for l in s._all() if l.Name == _rs().CurrentLayer()][0])
+    CurrentLayerIndex = property(lambda s: s.CurrentLayer.Index)
+    def FindName(self, n, *a): return next((l for l in self._all() if l.Name == n), None)
+    def FindByFullPath(self, n, missing=-1): l = self.FindName(n); return l.Index if l else missing
+    def FindIndex(self, i): return self._all()[i]
+    def Add(self, n, c=None): _rs().AddLayer(n, c); return self.FindByFullPath(n)
 class _Objects(object):
     def AddPoint(self, *p): return _rs().AddPoint(p[0] if len(p) == 1 else p)
     def AddLine(self, a, b=None): return _rs().AddLine(a.From, a.To) if b is None else _rs().AddLine(a, b)
@@ -14,9 +42,15 @@ class _Objects(object):
     def AddCircle(self, plane_or_center, radius): return _rs().AddCircle(plane_or_center, radius)
     def Delete(self, object_id, quiet=True): return _rs().DeleteObject(object_id)
     def Select(self, object_id, select=True): return _rs().SelectObject(object_id) if select else _rs().UnselectObject(object_id)
+    def AddCurve(self, c, *a): return c._add() if hasattr(c, '_add') else _rs().AddCurve(c)
+    def GetSelectedObjects(self, *a): return [_rs().coercerhinoobject(i) for i in _rs().SelectedObjects()]
+    def Find(self, i): return _rs().coercerhinoobject(i)
+    FindId = Find
     def UnselectAll(self): return _rs().UnselectAllObjects()
 class _Doc(object):
-    Views = _Views(); Objects = _Objects()
+    Views = _Views(); Objects = _Objects(); Layers = _Layers()
+    def BeginUndoRecord(self, *a): return 1
+    def EndUndoRecord(self, *a): return True
     ModelAbsoluteTolerance = 0.001; ModelAngleToleranceRadians = 0.017453292519943295; ModelAngleToleranceDegrees = 1.0
     Name = 'Untitled'; Path = ''
     def __getattr__(self, name): raise AttributeError('sc.doc.%s is not available in this program. Use rhinoscriptsyntax functions instead.' % name)

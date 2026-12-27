@@ -1,0 +1,8 @@
+class Thread(object):
+    Sleep = staticmethod(lambda ms: None)
+    def __init__(self, f=None): self.f = f
+    def Start(self, *a): self.f and self.f(*a)
+    def Join(self, *a): pass
+class CancellationTokenSource(object):
+    def __init__(self): self.IsCancellationRequested = False; self.Token = self
+    def Cancel(self): self.IsCancellationRequested = True

@@ -1,0 +1,30 @@
+class _Sub(type):
+    def __getitem__(cls, item): return cls
+class List(list, metaclass=_Sub):
+    def __init__(self, items=()): list.__init__(self, () if isinstance(items, int) else items)
+    Count = property(len)
+    def Add(self, x): self.append(x)
+    def AddRange(self, xs): self.extend(xs)
+    def Clear(self): del self[:]
+    def Contains(self, x): return x in self
+    def IndexOf(self, x): return self.index(x) if x in self else -1
+    def Insert(self, i, x): self.insert(i, x)
+    def Remove(self, x):
+        if x in self: self.remove(x); return True
+        return False
+    def RemoveAt(self, i): del self[i]
+    def Reverse(self): self.reverse()
+    def Sort(self): self.sort()
+    def ToArray(self): return list(self)
+IList = ICollection = IEnumerable = List
+class Dictionary(dict, metaclass=_Sub):
+    Count = property(len); Keys = property(lambda s: list(s.keys())); Values = property(lambda s: list(s.values()))
+    def Add(self, k, v): self[k] = v
+    def ContainsKey(self, k): return k in self
+    def Remove(self, k): return self.pop(k, None) is not None
+    def Clear(self): self.clear()
+class HashSet(set, metaclass=_Sub):
+    Count = property(len)
+    def Add(self, x):
+        n = len(self); self.add(x); return len(self) > n
+    def Contains(self, x): return x in self

@@ -1,0 +1,11 @@
+class ObjectType(object):
+    Point, PointSet, Curve, Surface, Brep, Mesh, Light, Annotation, InstanceDefinition, InstanceReference, TextDot, Grip, Detail, Hatch, Extrusion, AnyObject = 1, 2, 4, 8, 16, 32, 256, 512, 2048, 4096, 8192, 16384, 32768, 65536, 1073741824, 4294967295
+    PolysrfFilter, EdgeFilter, PolyedgeFilter, CurveFilter = 2097152, 4194304, 8388608, 4
+class ObjectColorSource(object): ColorFromLayer, ColorFromObject, ColorFromMaterial, ColorFromParent = 0, 1, 2, 3
+class ObjectLinetypeSource(object): LinetypeFromLayer, LinetypeFromObject = 0, 1
+class ObjectMode(object): Normal, Hidden, Locked = 0, 1, 2
+class ObjectAttributes(object):
+    def __init__(self): self.LayerIndex, self.Name, self.ColorSource, self.ObjectColor, self._user = -1, '', 0, None, {}
+    def SetUserString(self, k, v): self._user[k] = v
+    def GetUserString(self, k): return self._user.get(k)
+def __getattr__(name): raise AttributeError('Rhino.DocObjects.%s is not available in this program.' % name)

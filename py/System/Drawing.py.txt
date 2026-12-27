@@ -1,0 +1,27 @@
+class Color(tuple):
+    def __new__(cls, r=0, g=0, b=0, a=255):
+        c = tuple.__new__(cls, (int(r), int(g), int(b))); c._a = int(a); return c
+    R = property(lambda s: s[0]); G = property(lambda s: s[1]); B = property(lambda s: s[2]); A = property(lambda s: s._a)
+    Name = property(lambda s: '%02x%02x%02x' % tuple(s)); IsEmpty = property(lambda s: False)
+    @staticmethod
+    def FromArgb(*v):
+        if len(v) == 1: n = int(v[0]) & 0xffffffff; return Color((n >> 16) & 255, (n >> 8) & 255, n & 255, (n >> 24) & 255 or 255)
+        if len(v) == 2: return Color(v[1][0], v[1][1], v[1][2], v[0])
+        return Color(*v) if len(v) == 3 else Color(v[1], v[2], v[3], v[0])
+    def ToArgb(self): return (self._a << 24) | (self[0] << 16) | (self[1] << 8) | self[2]
+    @staticmethod
+    def FromName(n): return getattr(Color, n)
+for _n, _v in dict(Black=(0, 0, 0), White=(255, 255, 255), Red=(255, 0, 0), Green=(0, 128, 0), Lime=(0, 255, 0), Blue=(0, 0, 255), Yellow=(255, 255, 0), Cyan=(0, 255, 255), Aqua=(0, 255, 255), Magenta=(255, 0, 255), Fuchsia=(255, 0, 255), Orange=(255, 165, 0), Purple=(128, 0, 128), Brown=(165, 42, 42), Gray=(128, 128, 128), LightGray=(211, 211, 211), DarkGray=(169, 169, 169), Silver=(192, 192, 192), Gold=(255, 215, 0), Tan=(210, 180, 140), Navy=(0, 0, 128), Teal=(0, 128, 128), Olive=(128, 128, 0), Maroon=(128, 0, 0), Pink=(255, 192, 203), DarkGreen=(0, 100, 0), DarkBlue=(0, 0, 139), DarkRed=(139, 0, 0), LightBlue=(173, 216, 230), LightGreen=(144, 238, 144)).items(): setattr(Color, _n, Color(*_v))
+class Point(object):
+    def __init__(self, x=0, y=0): self.X, self.Y = x, y
+PointF = Point
+class Size(object):
+    def __init__(self, w=0, h=0): self.Width, self.Height = w, h
+SizeF = Size
+class Rectangle(object):
+    def __init__(self, x=0, y=0, w=0, h=0): self.X, self.Y, self.Width, self.Height = x, y, w, h
+RectangleF = Rectangle
+class FontStyle(object): Regular, Bold, Italic, Underline = 0, 1, 2, 4
+class Font(object):
+    def __init__(self, family='', size=10, style=0, *a): self.Name, self.Size, self.Style = family, size, style
+def __getattr__(name): raise AttributeError('System.Drawing.%s is not available in this program. Color, Point, Size, Rectangle and Font are.' % name)

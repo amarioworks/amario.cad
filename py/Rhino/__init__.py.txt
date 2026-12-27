@@ -1,6 +1,6 @@
 """A small stand-in for the Rhino module. Only Rhino.Geometry basics and a few helpers exist here."""
 import math
-from . import Geometry
+from . import Geometry, DocObjects
 import scriptcontext as _sc
 
 class RhinoApp(object):
@@ -9,6 +9,11 @@ class RhinoApp(object):
     @staticmethod
     def Write(*a): print(*a, end='')
     ExeVersion = 8
+    MainWindow = staticmethod(lambda: None); Wait = staticmethod(lambda: None); SetCommandPrompt = staticmethod(lambda *a: None)
+    @staticmethod
+    async def RunScript(macro, echo=True):
+        import rhinoscriptsyntax as rs
+        return await rs.Command(macro, echo)
 class RhinoMath(object):
     ZeroTolerance = 2.3283064365386963e-10
     UnsetValue = -1.23432101234321e+308
@@ -22,7 +27,9 @@ class Commands(object):
     class Result(object):
         Success, Cancel, Nothing, Failure = 0, 1, 2, 3
 def __getattr__(name):
-    raise AttributeError('Rhino.%s is not available in this program. Only Rhino.Geometry (Point3d, Vector3d, Plane, Line, Transform, BoundingBox), RhinoApp, RhinoMath and RhinoDoc.ActiveDoc exist here.' % name)
+    if name == 'Input':
+        import importlib; return importlib.import_module('Rhino.Input')
+    raise AttributeError('Rhino.%s is not available in this program. Rhino.Geometry (points, vectors, planes, lines, transforms), RhinoApp, RhinoMath, RhinoDoc.ActiveDoc, DocObjects and Input.Custom are.' % name)
 
 class UI:
     class RhinoEtoApp:

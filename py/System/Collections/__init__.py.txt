@@ -1,0 +1,3 @@
+class ArrayList(list):
+    def Add(self, x): self.append(x); return len(self) - 1
+    Count = property(len)

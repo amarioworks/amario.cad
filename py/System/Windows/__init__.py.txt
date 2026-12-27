@@ -1,0 +1,1 @@
+raise ImportError("this script draws its own window with Windows Forms or WPF (System.Windows), which only exists on Windows and cannot run in a browser. A version of the script that uses Eto.Forms, or rs.GetString and rs.GetReal, can run here.")

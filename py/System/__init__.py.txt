@@ -1,0 +1,73 @@
+"""Stand-ins for the parts of .NET's System that Rhino scripts commonly use, made from plain Python."""
+import datetime as _dt, math as _m, os as _os, uuid as _uuid
+class _Sub(type):
+    def __getitem__(cls, item): return cls
+class Object(object, metaclass=_Sub): pass
+class Guid(str):
+    def __new__(cls, s='00000000-0000-0000-0000-000000000000'): return str.__new__(cls, str(s))
+    @staticmethod
+    def NewGuid(): return Guid(_uuid.uuid4())
+    @staticmethod
+    def Parse(s): return Guid(s)
+    def ToString(self, *a): return str(self)
+Guid.Empty = Guid()
+class _Num(_Sub):
+    def __call__(cls, v=0): return cls._t(v)
+class Int32(metaclass=_Num): _t = int; MaxValue, MinValue = 2147483647, -2147483648
+class Int64(metaclass=_Num): _t = int
+class Byte(metaclass=_Num): _t = int; MaxValue, MinValue = 255, 0
+class Double(metaclass=_Num): _t = float; MaxValue, MinValue, NaN, PositiveInfinity, NegativeInfinity, Epsilon = 1.7976931348623157e308, -1.7976931348623157e308, float('nan'), float('inf'), float('-inf'), 5e-324
+class Single(Double): pass
+class Boolean(metaclass=_Num): _t = bool
+class String(metaclass=_Num):
+    _t = str; Empty = ''
+    @staticmethod
+    def Format(f, *a): return f.format(*a)
+    @staticmethod
+    def Join(sep, items): return str(sep).join(str(i) for i in items)
+    @staticmethod
+    def IsNullOrEmpty(s): return not s
+    @staticmethod
+    def IsNullOrWhiteSpace(s): return not s or not str(s).strip()
+class Array(list, metaclass=_Sub):
+    def __init__(self, *a):
+        a = a[0] if len(a) == 1 else a
+        list.__init__(self, [None] * a if isinstance(a, int) else a)
+    @property
+    def Length(self): return len(self)
+    @staticmethod
+    def CreateInstance(kind, n): return Array(int(n))
+class _Delegate(_Sub):
+    def __call__(cls, f): return f
+class Action(metaclass=_Delegate): pass
+class Func(metaclass=_Delegate): pass
+class EventHandler(metaclass=_Delegate): pass
+class Predicate(metaclass=_Delegate): pass
+class EventArgs(object): Empty = None
+class Math(object):
+    PI, E = _m.pi, _m.e
+    Abs, Min, Max, Pow = staticmethod(abs), staticmethod(min), staticmethod(max), staticmethod(pow)
+    Sqrt, Sin, Cos, Tan, Asin, Acos, Atan, Atan2 = map(staticmethod, (_m.sqrt, _m.sin, _m.cos, _m.tan, _m.asin, _m.acos, _m.atan, _m.atan2))
+    Floor, Ceiling = staticmethod(lambda x: float(_m.floor(x))), staticmethod(lambda x: float(_m.ceil(x)))
+    Round, Sign, Truncate = staticmethod(lambda x, d=0: float(round(x, d))), staticmethod(lambda x: (x > 0) - (x < 0)), staticmethod(lambda x: float(int(x)))
+class Convert(object):
+    ToInt32 = staticmethod(lambda v: int(round(float(v)))); ToDouble = staticmethod(float); ToString = staticmethod(str); ToBoolean = staticmethod(bool)
+class DateTime(_dt.datetime):
+    def ToString(self, f=None): return self.strftime('%Y-%m-%d %H:%M:%S')
+for _a in ('Year', 'Month', 'Day', 'Hour', 'Minute', 'Second'): setattr(DateTime, _a, property(lambda s, k=_a.lower(): getattr(s, k)))
+class _DTProp(object):
+    def __init__(self, day): self.day = day
+    def __get__(self, o, c):
+        n = DateTime.now(); return DateTime(n.year, n.month, n.day) if self.day else n
+DateTime.Now, DateTime.Today = _DTProp(False), _DTProp(True)
+class Environment(object):
+    NewLine, UserName, MachineName = '\n', 'user', 'browser'; CurrentDirectory = '/files'
+    class SpecialFolder(object): Desktop = MyDocuments = Personal = ApplicationData = UserProfile = '/files'
+    GetFolderPath = staticmethod(lambda f: '/files'); GetEnvironmentVariable = staticmethod(lambda n: _os.environ.get(n))
+class GC(object): Collect = staticmethod(lambda *a: None)
+class Console(object): WriteLine = staticmethod(lambda *a: print(*a)); Write = staticmethod(lambda *a: print(*a, end=''))
+class Exception_(Exception): pass
+class IDisposable(object): pass
+def __getattr__(name):
+    if name.startswith('__'): raise AttributeError(name)
+    raise AttributeError('System.%s is not available in this program. Common parts such as Guid, Array, String, Math, Drawing.Color and Collections.Generic are.' % name)
