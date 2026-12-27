@@ -1,0 +1,45 @@
+# Runs the pure-Python core of a Design Library script (no Rhino) and hands its parts to the CAD as plain data.
+import sys, json, importlib.abc
+_G = None
+_BLOCK = ('Rhino', 'System', 'scriptcontext', 'rhinoscriptsyntax', 'Eto', 'clr', 'rhino3dm')
+class _Block(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if name.split('.')[0] in _BLOCK: raise ImportError(name + ' is not available in the browser core')
+        return None
+def load(src):
+    global _G
+    g = {'__name__': 'design_library', '__file__': '/lib/amario/library.py'}
+    saved = {k: sys.modules.pop(k) for k in list(sys.modules) if k.split('.')[0] in _BLOCK}
+    b = _Block(); sys.meta_path.insert(0, b)
+    try: exec(compile(src, 'library.py', 'exec'), g)
+    finally:
+        sys.meta_path.remove(b); sys.modules.update(saved)
+    for need in ('load_library', 'resolve_type', 'build_cabinet'):
+        if need not in g: raise ValueError('this script has no %s function' % need)
+    _G = g; g['_LIB'] = g['load_library']()
+    return json.dumps({'version': str(g.get('SCRIPT_VERSION', '')), 'types': types()})
+def types():
+    return [n for n, t in sorted(_G['_LIB']['types'].items()) if not (n.startswith('_') or t.get('abstract') or t.get('hidden'))]
+def _num(v):
+    try: return float(v)
+    except Exception: return None
+def params(name):
+    t = _G['resolve_type'](_G['_LIB'], name)
+    keys = [k for k in ('W', 'H', 'D', 'width', 'height', 'depth') if _num(t.get(k)) is not None and not isinstance(t.get(k), bool)]
+    return json.dumps({k: float(t[k]) for k in keys})
+def _signed(l):
+    return sum(l[i][0] * l[(i + 1) % len(l)][1] - l[(i + 1) % len(l)][0] * l[i][1] for i in range(len(l))) / 2.0
+def build(name, over_json='{}'):
+    g = _G; t = g['resolve_type'](g['_LIB'], name); t.update(json.loads(over_json))
+    cab = g['build_cabinet'](t, name)
+    parts = []
+    for pt in cab.parts:
+        loops = [[(float(x), float(y)) for x, y in l] for l in pt.loops] or [[(0, 0), (pt.L, 0), (pt.L, pt.W), (0, pt.W)]]
+        outer = max(loops, key=_signed)
+        parts.append(dict(name=pt.name, role=pt.role, layer=pt.layer, T=pt.T, L=pt.L, W=pt.W, o=list(pt.o), x=list(pt.exv), y=list(pt.eyv), z=list(pt.ezv),
+            outer=[list(q) for q in outer], inner=[[list(q) for q in l] for l in loops if l is not outer and _signed(l) < 0], dog=[list(d) for d in pt.profile_dogbones],
+            throughs=[{'rect': list(th.rect), 'dog': [list(d) for d in th.dogbones]} for th in pt.throughs],
+            holes=[dict(x=h.x, y=h.y, r=h.dia / 2.0, depth=min(h.depth, pt.T), face=h.face, thru=h.depth >= pt.T - 1e-9) for h in pt.holes],
+            pockets=[{'rect': list(pk.rect), 'dog': [list(d) for d in pk.dogbones], 'depth': pk.depth, 'face': pk.face} for pk in pt.pockets],
+            grooves=[{'outline': [list(q) for q in gr.outline], 'depth': gr.depth, 'face': gr.face} for gr in getattr(pt, 'grooves', [])]))
+    return json.dumps({'name': cab.name, 'parts': parts, 'log': [str(x) for x in cab.log][:20], 'hardware': len(getattr(cab, 'hardware', []))})
