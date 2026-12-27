@@ -10,19 +10,16 @@
 <link rel="stylesheet" href="cm/codemirror.css">
 <style>
 /* Layout idea: desktop-CAD chrome. Command line on top, tool rail, viewports, side panel, status bar. */
-:root{
-  --bg:#dfe1e4; --panel:#f4f5f6; --line:#c3c7cd; --ink:#1b1e23; --muted:#59616c;
-  --accent:#0b62c4; --sel:#e0a800; --view:#a9acb1; --field:#ffffff;
-  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
-  --tk-kw:#8a1fa8; --tk-str:#a3360c; --tk-com:#557a55; --tk-num:#0b62c4; --tk-def:#1b5fae;
-}
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#17191d; --panel:#22252a; --line:#3a3f47; --ink:#e7e9ec; --muted:#9aa3ad;
-  --accent:#62adf7; --sel:#f2c200; --view:#3c4047; --field:#16181b; color-scheme:dark; --tk-kw:#c792ea; --tk-str:#ecc48d; --tk-com:#7f9a80; --tk-num:#82aaff; --tk-def:#82aaff; } }
-:root[data-theme="dark"]{
-  --bg:#17191d; --panel:#22252a; --line:#3a3f47; --ink:#e7e9ec; --muted:#9aa3ad;
-  --accent:#62adf7; --sel:#f2c200; --view:#3c4047; --field:#16181b; color-scheme:dark; --tk-kw:#c792ea; --tk-str:#ecc48d; --tk-com:#7f9a80; --tk-num:#82aaff; --tk-def:#82aaff; }
+:root{color-scheme:dark;
+  --bg:#2b2b2b; --panel:#333333; --deep:#232323; --line:#1e1e1e; --edge:#5a5a5a; --ink:#f0f0f0; --muted:#b4b4b4;
+  --accent:#5b9dff; --hi:#2c5cc5; --tog:#3c5a96; --sel:#ffd400; --view:#bdbdbd; --field:#474747;
+  --sans:"Segoe UI",system-ui,-apple-system,"IBM Plex Sans",sans-serif;
+  --mono:"Segoe UI",system-ui,-apple-system,sans-serif; --code:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --tk-kw:#c792ea; --tk-str:#ecc48d; --tk-com:#7f9a80; --tk-num:#82aaff; --tk-def:#82aaff; }
+:root.light{color-scheme:light;
+  --bg:#dfe1e4; --panel:#f0f0f0; --deep:#ffffff; --line:#c3c7cd; --edge:#8d939b; --ink:#1b1e23; --muted:#565d67;
+  --accent:#0b62c4; --hi:#0b62c4; --tog:#0b62c4; --field:#ffffff;
+  --tk-kw:#8a1fa8; --tk-str:#a3360c; --tk-com:#557a55; --tk-num:#0b62c4; --tk-def:#1b5fae; }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;touch-action:pan-x pan-y;overscroll-behavior:none}
@@ -46,9 +43,9 @@ button{cursor:pointer}
 #sizes span{font-weight:600;color:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
 #sizes label{display:flex;align-items:center;gap:5px;color:var(--muted)}
 #sizes input{width:84px;font:14px var(--mono);background:var(--field);border:1px solid var(--accent);border-radius:3px;padding:4px 6px;color:var(--ink)}
-#ac{position:absolute;left:8px;top:100%;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.25);display:none;max-height:240px;overflow:auto;min-width:200px}
+#ac{position:absolute;left:8px;top:100%;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.25);display:none;max-height:min(340px,50vh);overflow:auto;min-width:220px}
 #ac button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;font:13px var(--mono)}
-#ac button:hover,#ac button.on{background:var(--accent);color:#fff}
+#ac button.on{background:var(--hi);color:#fff}
 
 /* main */
 #main{--sidew:300px;display:grid;grid-template-columns:auto minmax(0,1fr) var(--sidew);min-height:0;position:relative}
@@ -73,7 +70,7 @@ button{cursor:pointer}
 .pane{position:relative;min-width:0;min-height:0;cursor:crosshair;overflow:hidden;outline:1px solid transparent}
 .pane.act{outline:1px solid var(--accent);outline-offset:-1px}
 .pane .vt{position:absolute;left:6px;top:4px;font:500 11px var(--sans);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:1px 6px;cursor:pointer;opacity:.9}
-.pane.act .vt{background:var(--accent);color:#fff;border-color:var(--accent)}
+.pane.act .vt{background:var(--hi);color:#fff;border-color:var(--accent)}
 #views.max{grid-template-columns:1fr;grid-template-rows:1fr}
 #views.max .pane:not(.maxed){display:none}
 #snapm{position:absolute;pointer-events:none;display:none;z-index:5;transform:translate(-50%,-50%)}
@@ -95,14 +92,14 @@ button{cursor:pointer}
 #vmenu{position:fixed;z-index:60;max-height:calc(100vh - 12px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:5px;box-shadow:0 8px 22px rgba(0,0,0,.3);padding:4px;display:grid;min-width:180px}
 #vmenu[hidden]{display:none}
 #vmenu button{border:0;background:none;text-align:left;padding:6px 9px;border-radius:3px}
-#vmenu button:hover{background:var(--accent);color:#fff}
+#vmenu button:hover{background:var(--hi);color:#fff}
 #vmenu div{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 9px 2px;border-top:1px solid var(--line);margin-top:3px}
 .vcube{position:absolute;right:8px;top:8px;width:74px;height:74px;z-index:3;cursor:grab;touch-action:none;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.28),rgba(255,255,255,0))}
 .vc3{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
 .vc3 button{position:absolute;left:0;top:0;width:46px;height:46px;transform-origin:0 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--muted);background:var(--panel);color:var(--ink);font:600 9px var(--sans);letter-spacing:.04em;text-transform:uppercase;padding:0;cursor:pointer}
-.vc3 button:hover{background:var(--accent);color:#fff}
+.vc3 button:hover{background:var(--hi);color:#fff}
 .vc3 i{position:absolute;width:8px;height:8px;background:var(--muted);opacity:.55}
-.vc3 i:hover{background:var(--accent);opacity:1}
+.vc3 i:hover{background:var(--hi);opacity:1}
 .pane .zx{position:absolute;right:90px;top:4px;font:500 11px var(--sans);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:1px 8px;opacity:.9}
 #xh{position:absolute;pointer-events:none;display:none;z-index:6;width:44px;height:44px;transform:translate(-50%,-50%);background:linear-gradient(var(--sel),var(--sel)) center/2px 100% no-repeat,linear-gradient(var(--sel),var(--sel)) center/100% 2px no-repeat;filter:drop-shadow(0 0 1px #000)}
 #selbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:8;display:none;align-items:center;gap:4px;max-width:calc(100% - 12px);overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 6px 18px rgba(0,0,0,.3);white-space:nowrap}
@@ -129,7 +126,7 @@ button{cursor:pointer}
 .row label{color:var(--muted)}
 .tab input[type=text],.tab select,dialog input[type=text],dialog select{width:100%;background:var(--field);border:1px solid var(--line);border-radius:3px;padding:4px 6px;font-family:var(--mono);font-size:12px}
 .btn{border:1px solid var(--line);background:var(--field);border-radius:4px;padding:5px 10px;font-weight:500}
-.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.pri{background:var(--hi);border-color:var(--accent);color:#fff}
 .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .note{color:var(--muted);font-size:12px;margin:6px 0}
 .lay{display:grid;grid-template-columns:18px 26px minmax(0,1fr) 20px 20px 22px;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid var(--line)}
@@ -185,7 +182,7 @@ dialog h2{font-size:15px;margin:0 0 8px;font-weight:600}
 #libq{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:4px;background:var(--field);color:var(--ink);font-size:16px}
 #liblist{height:min(260px,38vh);overflow:auto;border:1px solid var(--line);border-radius:4px;margin:8px 0;display:grid;align-content:start}
 #liblist button{border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;padding:9px 10px;font-size:14px}
-#liblist button.cur{background:var(--accent);color:#fff}
+#liblist button.cur{background:var(--hi);color:#fff}
 #libsize{display:flex;gap:8px;flex-wrap:wrap}
 #libsize label{display:grid;gap:2px;font-size:12px;color:var(--muted)}
 #libsize input{width:84px;padding:6px;border:1px solid var(--line);border-radius:4px;background:var(--field);color:var(--ink);font-size:16px}
@@ -203,7 +200,7 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
 #sedmenu details[open] summary,#sedmenu summary:hover{background:var(--field)}
 #sedmenu details>div{position:absolute;left:0;top:100%;z-index:5;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:5px;box-shadow:0 8px 22px rgba(0,0,0,.3);padding:4px;display:grid}
 #sedmenu details>div button{border:0;background:none;text-align:left;padding:7px 9px;border-radius:3px;display:flex;justify-content:space-between;gap:16px}
-#sedmenu details>div button:hover{background:var(--accent);color:#fff}
+#sedmenu details>div button:hover{background:var(--hi);color:#fff}
 #sedmenu kbd{font:11px var(--mono);opacity:.7}
 #sedfile{color:var(--muted);font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px;margin-right:6px}
 #sed .ic{border:0;background:none;padding:5px 9px;border-radius:4px;font-size:14px}
@@ -254,7 +251,7 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
 #optbody{display:grid;grid-template-columns:170px minmax(0,1fr);gap:12px;min-height:320px}
 #optnav{display:grid;align-content:start;gap:1px;border-right:1px solid var(--line);padding-right:8px}
 #optnav button{border:0;background:none;text-align:left;padding:6px 8px;border-radius:4px}
-#optnav button.on{background:var(--accent);color:#fff}
+#optnav button.on{background:var(--hi);color:#fff}
 .tab input[type=text],.tab select,dialog input[type=text],dialog select,.opttab input{}
 #optpage h3{font-size:14px;margin:0 0 8px}
 #optpage .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -266,6 +263,80 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
 #sedback{position:fixed;right:10px;bottom:58px;z-index:41;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 #sedback[hidden]{display:none}
 .pyrow{grid-template-columns:minmax(0,1fr) auto auto!important}
+/* ---- desktop chrome ---- */
+#viewcol{display:grid;grid-template-rows:minmax(0,1fr);min-width:0;min-height:0}
+#menubar,#ribbon,#ospane,#viewtabs,#sidetitle,#lefttog,#cplbtn{display:none}
+#hist,#prompt,#cmd,#opts button,#coords,.CodeMirror{font-variant-numeric:tabular-nums}
+#sedcode .CodeMirror,#sedlog,#sedprob,#txtarea,#histtext{font-family:var(--code)}
+#vmenu div:empty{padding:0;margin:3px 0}
+#laybtn i{display:inline-block;width:14px;height:14px;border:1px solid var(--edge);margin-right:6px;vertical-align:-3px}
+.ucs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden;z-index:2}
+.ucs path{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round} .ucs rect{fill:#fff;stroke:#111;stroke-width:1.5}
+.ucs text{font:700 12px var(--sans);text-anchor:middle;paint-order:stroke;stroke:rgba(255,255,255,.75);stroke-width:3px} .ucs .o{font-weight:600;font-size:11px;text-anchor:start;fill:#111}
+.ucs .x path{stroke:#c62828} .ucs .x text{fill:#b71c1c} .ucs .y path{stroke:#1f7a2e} .ucs .y text{fill:#17611f} .ucs .z path{stroke:#1d4fc4} .ucs .z text{fill:#173f9e}
+.ucs .off path{fill:#d32f2f;stroke:#fff;stroke-width:1.5} .ucs .off text[text-anchor=end]{text-anchor:end}
+.axic{position:absolute;left:6px;bottom:6px;width:60px;height:60px;pointer-events:none;overflow:visible}
+.axic line{stroke:#4a4a4a;stroke-width:1.2}
+.axic text{font:11px var(--sans);fill:#333;text-anchor:middle}
+.tab output{padding:3px 6px}
+#ribbtns svg,#osgear svg,#osfilter svg,#tabs svg,#lefttog svg,#viewtabs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;display:block}
+button.solid svg path{fill:#3f78d8}
+svg path.hi{fill:#3f78d8;stroke:none} svg path.hi.bk{fill:#c98a1b}
+#helpdlg{width:min(560px,calc(100vw - 24px))} #helpbody{max-height:60vh;overflow:auto}
+#helpbody dl{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:6px 14px;margin:0} #helpbody dt{font-weight:600} #helpbody dd{margin:0;color:var(--muted)}
+#optdlg{width:min(800px,calc(100vw - 24px));padding:0}
+#optdlg>header{display:flex;align-items:center;padding:8px 6px 8px 12px} #optdlg>header h2{flex:1;margin:0;font-size:13px;font-weight:400} #optx{border:0;background:none;width:32px;height:28px;font-size:15px}
+#optmsg{margin:0 12px} #optmsg:empty{display:none}
+#optbody{grid-template-columns:228px minmax(0,1fr);gap:18px;padding:6px 10px;height:min(610px,calc(100vh - 150px));min-height:0}
+#optnav{display:block;overflow:auto;background:var(--deep);border:1px solid var(--edge);padding:2px 1px}
+.opthead{font-weight:700;padding:2px 4px}
+.optline{display:flex;align-items:center;border:1px solid transparent}
+.optline.on{background:var(--field);border-color:var(--accent)}
+#optnav .tw{flex:0 0 18px;width:18px;padding:0;text-align:center;font-size:15px;line-height:1;transition:transform .1s} #optnav .tw.open{transform:rotate(90deg)}
+#optnav .pgb{flex:1;padding:1px 2px;border-radius:0} #optnav .pgb.sub{padding-left:36px} #optnav .pgb.on{background:none;color:inherit}
+#optpage{overflow:auto;min-width:0} #optpage h3{font-size:13px}
+#optpage.split{display:grid;grid-template-columns:minmax(0,1fr) 168px;gap:6px}
+.opttable{background:var(--deep);overflow:auto} .opttable .th,.opttable .tr{display:grid;grid-template-columns:56px minmax(0,1fr)} .opttable .th{border-bottom:1px solid var(--edge)} .opttable .th span{padding:4px 5px;border-right:1px solid var(--edge)}
+#optpage .opttable input{width:14px;height:14px;margin:auto} .opttable .tr button{border:0;background:none;text-align:left;padding:2px 5px} .opttable .tr.on button{background:var(--field)}
+.optbtns{display:grid;gap:5px;align-content:start;justify-items:start} .optbtns .btn{width:82px} .btn:disabled{opacity:.45;cursor:default}
+.optnotes{width:100%;height:260px;background:var(--deep);color:var(--ink);border:1px solid var(--edge);padding:8px;resize:vertical}
+.optfoot{justify-content:flex-end;padding:6px 10px 10px;margin:0} .optfoot .btn{min-width:86px}
+.btn{border-radius:3px;border-color:var(--edge);background:var(--panel);padding:4px 12px} .btn:hover:not(:disabled){background:var(--field)} .btn.pri:hover{filter:brightness(1.12);background:var(--hi)}
+@media (min-width:821px) and (min-height:521px){
+  body{font-size:12px;grid-template-rows:auto auto auto minmax(0,1fr) auto;background:var(--panel)}
+  #menubar{display:flex;align-items:center;padding:1px 8px;background:var(--panel);overflow-x:auto;scrollbar-width:none}
+  #menubar button{border:0;background:none;padding:4px 8px;border-radius:2px;white-space:nowrap} #menubar button:hover,#menubar button.open{background:var(--field)}
+  #apptitle{margin-left:auto;padding:0 6px 0 20px;color:var(--muted);white-space:nowrap}
+  #vmenu{min-width:200px;padding:3px;border-radius:2px;border-color:var(--edge)} #vmenu button{padding:4px 22px 4px 12px;border-radius:0} #vmenu div{border-top-color:var(--edge)}
+  #top{background:var(--deep);padding:2px 6px 3px;gap:1px;border-bottom:0} #hist{height:2.8em;color:var(--ink);font-size:12px} #hist .err{color:#ff8f80} :root.light #hist .err{color:#b3261e}
+  #cmdrow{border-top:1px solid var(--edge);padding-top:2px} #prompt{font-weight:700;font-size:12px} #cmd{border:0;background:none;padding:2px 3px;outline:0} #cmd::placeholder{color:var(--muted);opacity:.75}
+  #opts button{background:var(--field);border-color:var(--edge)}
+  #ribbon{display:block;border-top:3px solid var(--line);background:var(--panel)}
+  #ribtabs{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 10px} #ribtabs button{border:0;background:none;color:var(--muted);padding:3px 11px 4px;white-space:nowrap;border-radius:3px 3px 0 0} #ribtabs button:hover{color:var(--ink)} #ribtabs button.on{background:var(--deep);color:var(--ink)}
+  #ribbtns{display:flex;align-items:center;gap:1px;padding:2px 10px 4px;overflow-x:auto;scrollbar-width:none;min-height:36px} #ribbtns i{flex:0 0 1px;height:22px;background:var(--edge);margin:0 6px}
+  #ribbtns button,#tbtns button{flex:0 0 28px;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:3px;background:none;display:grid;place-items:center} #ribbtns button:hover,#tbtns button:hover{background:var(--field);border-color:var(--edge)} #ribbtns button.on,#tbtns button.on{background:var(--tog);border-color:var(--accent);color:#fff}
+  #main{border-top:3px solid var(--line)}
+  #main.notools{grid-template-columns:minmax(0,1fr) var(--sidew)} #main.notools #tools{display:none} #main.notools.nopanel{grid-template-columns:minmax(0,1fr)} #main.notools.dockleft{grid-template-columns:var(--sidew) minmax(0,1fr)}
+  #tools{width:150px;border-right:3px solid var(--line);display:grid;grid-template-rows:minmax(60px,1fr) auto;overflow:hidden}
+  #tbtns{grid-template-columns:repeat(5,28px);gap:0;padding:4px;overflow-y:auto;scrollbar-width:thin} #tbtns .sep,#tbtns span,#tbtns button[data-g="Millwork"],#tbtns button[data-g="View"],#tbtns button[data-g="File"]{display:none}
+  #ospane{display:block;border-top:3px solid var(--line);padding-bottom:6px} #ospane header{display:flex;align-items:center;gap:2px;padding:1px 4px} #ospane header b{flex:1;font-weight:400;color:var(--muted)} #ospane header button{border:0;background:none;padding:3px;color:var(--muted)} #ospane header button:hover{color:var(--ink)} #ospane header svg{width:16px;height:16px}
+  #osnaps{display:grid} #osnaps label{display:flex;align-items:center;gap:5px;padding:0 5px;line-height:17px;cursor:pointer} #osnaps label:hover{background:var(--field)} #osnaps label.dim{color:var(--muted)} #osnaps input{margin:0;width:13px;height:13px}
+  #viewcol{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0}
+  #viewtabs{display:flex;align-items:center;background:var(--panel);padding:0 2px} #viewtabs button{border:0;background:none;color:var(--muted);padding:3px 10px 4px} #viewtabs button:hover{color:var(--ink)} #viewtabs button.on{color:var(--ink);background:var(--deep)} #viewtabs .four{padding:2px 6px} #viewtabs svg{width:15px;height:15px}
+  .pane .vt{left:0;top:0;border:0;border-radius:0;font-weight:600;font-size:12px;padding:2px 8px;opacity:1} .pane .zx{display:none}
+  #views.max .pane.act{outline:0}
+  #selbar{display:none!important}
+  #side{border-left:3px solid var(--line);grid-template-columns:minmax(0,1fr) 34px;grid-template-rows:auto minmax(0,1fr)} #main.dockleft #side{border-right:3px solid var(--line)}
+  #sidetitle{display:block;color:var(--muted);padding:3px 8px;border-bottom:1px solid var(--line)} #side>div:last-child{grid-column:1;min-height:0;display:grid}
+  #tabs{grid-column:2;grid-row:1/3;flex-direction:column;border:0;background:var(--deep)} #tabs button{flex:0 0 auto;padding:7px;border:0;border-left:2px solid transparent} #tabs button span{display:none} #tabs button.on{background:var(--panel);border-left-color:var(--accent)} #tabs button:hover{color:var(--ink)}
+  #tab-props>.btns{display:none} .tab .row>span{padding:3px 6px}
+  .tab{padding:6px 10px} .tab h3{font-size:13px;letter-spacing:0;text-transform:none;color:var(--ink);font-weight:400;margin:9px 0 3px}
+  .row{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);margin:2px 0} .tab .row{padding-left:14px} .row label{color:var(--ink)} .tab input[type=text],.tab select,dialog input[type=text],dialog select{border-color:transparent;border-radius:0;padding:2px 5px} .tab input[readonly]{background:none;color:var(--muted)} :root.light .tab input[type=text],:root.light .tab select,:root.light dialog input[type=text],:root.light dialog select{border-color:var(--line)}
+  #status{border-top:3px solid var(--line);padding:1px 6px;gap:3px;scrollbar-width:none} #status button{border:0;border-radius:2px;color:var(--ink);padding:3px 7px;font-weight:400} #status button:hover{background:var(--field)} #status button.on{background:var(--tog);color:#fff;font-weight:600}
+  #lefttog,#cplbtn{display:inline-block} #lefttog svg{width:16px;height:16px} #coords{font-size:12px;color:var(--ink);min-width:200px;padding:0 10px;white-space:pre} #units{padding:0 8px}
+  #status .sn,#b-proj,#dispsel{display:none}
+}
+@media (min-width:821px) and (min-height:521px) and (pointer:coarse){ #tools{width:200px} #tbtns{grid-template-columns:repeat(5,37px)} #ribbtns button,#tbtns button{flex-basis:37px;width:37px;height:37px} #osnaps label{line-height:28px} #status button,#viewtabs button{padding:8px 10px} #selbar.on{display:flex!important} }
 @media (max-width:820px),(max-height:520px){
   #side{grid-template-rows:auto minmax(0,1fr);overflow:hidden}
   #side .tab{overflow-y:auto;min-height:0}
@@ -281,7 +352,13 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
   #sedmenu summary{padding:9px 10px}
   #sedcode .CodeMirror{font-size:16px}
   #sedtabs button{padding:9px 10px}
-  #optbody{grid-template-columns:minmax(0,1fr)}
+  #optbody{grid-template-columns:minmax(0,1fr);gap:8px}
+  .opthead,#optnav .tw{display:none}
+  #optnav .pgb.on{background:var(--hi);color:#fff}
+  #optnav .pgb.sub{padding-left:10px}
+  #optpage.split{grid-template-columns:minmax(0,1fr)}
+  .optbtns{display:flex;flex-wrap:wrap}
+  .opttable .tr button{padding:9px 5px}
   #optnav{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:0 0 6px}
   #optnav button{flex:0 0 auto;padding:8px 10px}
   #optpage input[type=text],#optpage select,.opttab input{font-size:16px}
@@ -293,7 +370,7 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
   #tools{border-right:0;border-bottom:1px solid var(--line);overflow:visible}
   #tgroups{display:flex;gap:4px;padding:5px 6px 0;overflow-x:auto;scrollbar-width:none}
   #tgroups button{flex:0 0 auto;border:1px solid var(--line);background:none;border-radius:14px;padding:5px 12px;font-weight:500;color:var(--muted)}
-  #tgroups button.cur{background:var(--accent);border-color:var(--accent);color:#fff}
+  #tgroups button.cur{background:var(--hi);border-color:var(--accent);color:#fff}
   #tbtns{display:flex;gap:3px;padding:5px 6px;overflow-x:auto;scrollbar-width:none}
   #tbtns .sep{display:none}
   #tbtns button{display:none;flex:0 0 54px;width:54px;height:50px;border-color:var(--line);background:var(--field)}
@@ -304,6 +381,8 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
   #side.open{display:grid}
   #tabs #sideclose{display:block}
   #tabs button{padding:11px 2px}
+  #tabs svg{display:none}
+  #optnav button{white-space:nowrap}
   #panelbtn{display:inline-block;order:-1}
   #hist{height:2.7em}
   #coords{display:none}
@@ -338,6 +417,7 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
 </style>
 </head>
 <body>
+<div id="menubar"><span id="apptitle">Amario Millwork CAD</span></div>
 <header id="top">
   <div id="hist" aria-live="polite"></div>
   <div id="cmdrow">
@@ -348,9 +428,11 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
   <div id="sizes" hidden></div>
   <div id="ac"></div>
 </header>
+<div id="ribbon"><div id="ribtabs" aria-label="Toolbar tabs"></div><div id="ribbtns"></div></div>
 <div id="main">
-  <nav id="tools" aria-label="Tools"><div id="tgroups"></div><div id="tbtns"></div></nav>
-  <div id="views">
+  <nav id="tools" aria-label="Tools"><div id="tgroups"></div><div id="tbtns"></div>
+    <section id="ospane" aria-label="Object snaps"><header><b>Osnap</b><button type="button" id="osfilter" title="Selection filter" aria-label="Selection filter"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4H17L12 10V16L8 14V10Z"/></svg></button><button type="button" id="osgear" title="Object snap options" aria-label="Object snap options"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6M10 2V5M10 15V18M2 10H5M15 10H18M4.3 4.3L6.4 6.4M13.6 13.6L15.7 15.7M4.3 15.7L6.4 13.6M13.6 6.4L15.7 4.3"/></svg></button></header><div id="osnaps"></div></section></nav>
+  <div id="viewcol"><div id="views">
     <canvas id="gl"></canvas>
     <div class="pane" data-i="0"><span class="vt">Top</span></div>
     <div class="pane" data-i="1"><span class="vt">Perspective</span></div>
@@ -365,14 +447,15 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
     <div id="xh"></div>
     <div id="facebar" class="selbar2"><span id="facetxt"></span><button type="button" id="facedim">Add dimensions</button><button type="button" id="facenone" aria-label="Clear face selection">✕</button></div>
     <div id="selbar"><span id="selcount"></span><button type="button" data-c="Move">Move</button><button type="button" data-c="Copy">Copy</button><button type="button" data-c="Rotate">Rotate</button><button type="button" data-c="Delete" class="danger">Delete</button><button type="button" id="selprops">Info</button><button type="button" id="selnone" aria-label="Clear selection">✕</button></div>
-  </div>
+  </div><div id="viewtabs" aria-label="Viewports"></div></div>
   <aside id="side">
     <div id="split" title="Drag to resize"></div>
+    <div id="sidetitle"></div>
     <div id="tabs">
-      <button data-tab="props" class="on">Properties</button>
-      <button data-tab="layers">Layers</button>
-      <button data-tab="parts">Parts</button>
-      <button data-tab="python">Python</button>
+      <button data-tab="props" class="on" title="Properties"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6H6L8 4H12L14 6H17V16H3ZM10 8a3 3 0 1 0 0 6a3 3 0 1 0 0-6"/></svg><span>Properties</span></button>
+      <button data-tab="layers" title="Layers"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3L18 7L10 11L2 7ZM3 10.5L10 14L17 10.5M3 13.5L10 17L17 13.5"/></svg><span>Layers</span></button>
+      <button data-tab="parts" title="Parts"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5H17M3 10H17M3 15H17M7 3V17"/></svg><span>Parts</span></button>
+      <button data-tab="python" title="Python"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5L9 10L4 15M10 15H17"/></svg><span>Python</span></button>
       <button id="sideclose" aria-label="Close panel">✕</button>
     </div>
     <div>
@@ -389,7 +472,11 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
   </aside>
 </div>
 <footer id="status">
+  <button id="lefttog" title="Show or hide the left tools" aria-label="Show or hide the left tools"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4H17V16H3ZM8 4V16"/></svg></button><button id="cplbtn" title="Set the construction plane">CPlane</button>
   <span id="coords">x 0" y 0" z 0"</span>
+  <span id="units">Inches</span>
+  <button id="laybtn" title="Current layer">Default</button>
+  <span class="gap"></span>
   <button id="b-gsnap" title="F9">Grid Snap</button>
   <button id="b-ortho" title="F8">Ortho</button>
   <button id="b-polar">Polar</button>
@@ -399,7 +486,7 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
   <button id="b-smart">SmartTrack</button>
   <button id="b-proj">Project</button>
   <button id="b-dyn" title="Dynamic input">Dyn</button>
-  <button id="b-hist" title="Record History">History</button>
+  <button id="b-hist" title="Record History">Record History</button>
   <button id="b-selm" title="Selection menu: ask which object when a click could mean several">Sel menu</button>
   <button id="b-filter">Filter</button>
   <button class="sn" data-s="End">End</button>
@@ -410,10 +497,8 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
   <button class="sn" data-s="Perp">Perp</button>
   <button class="sn" data-s="Tan">Tan</button>
   <button class="sn" data-s="Near">Near</button>
-  <span class="gap"></span>
-  <button id="laybtn" class="on" title="Current layer">Layer: Default</button>
+
   <select id="dispsel" aria-label="Display mode"><option value="shaded">Shaded</option><option value="wireframe">Wireframe</option><option value="rendered">Rendered</option><option value="ghosted">Ghosted</option><option value="xray">XRay</option><option value="technical">Technical</option></select>
-  <span id="units" style="color:var(--muted)">Inches</span>
   <button id="panelbtn" class="on">Panels</button>
 </footer>
 
@@ -474,11 +559,12 @@ dialog textarea{width:100%;height:220px;background:var(--field);border:1px solid
 <button type="button" id="sedback" class="btn pri" hidden>Back to Script Editor</button>
 <input type="file" id="pyfile" hidden>
 <dialog id="optdlg">
-  <h2>Options</h2>
+  <header><h2>Options</h2><button type="button" id="optx" aria-label="Close without saving">✕</button></header>
   <p class="note" id="optmsg"></p>
   <input type="file" id="aliasfile" hidden><input type="file" id="optfile" hidden>
   <div id="optbody"><nav id="optnav" aria-label="Option pages"></nav><div id="optpage"></div></div>
-  <div class="btns"><button class="btn" type="button" id="optreset">Restore defaults</button><button class="btn" type="button" id="optexport">Export options</button><button class="btn" type="button" id="optimport">Import options</button><span style="flex:1"></span><button class="btn pri" type="button" id="optok">OK</button><button class="btn" type="button" id="optcancel">Cancel</button></div>
+  <div id="optstore" hidden><button class="btn" type="button" id="optexport">Export options…</button><button class="btn" type="button" id="optimport">Import options…</button><button class="btn" type="button" id="optreset">Restore defaults</button></div>
+  <div class="btns optfoot"><button class="btn pri" type="button" id="optok" autofocus>OK</button><button class="btn" type="button" id="optcancel">Cancel</button><button class="btn" type="button" id="opthelp">Help</button></div>
 </dialog>
 
 <script>window.cadFail = m => { const d = document.createElement('div'); d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));z-index:99;padding:18px 20px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;font-size:15px;line-height:1.5'; d.textContent = m; document.body.appendChild(d); };</script>
