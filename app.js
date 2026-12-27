@@ -149,7 +149,7 @@ function partDims(o) { // thickness, width, length of a part, any orientation
 
 /* ---------- scene ---------- */
 const canvas = $('#gl'), viewsEl = $('#views');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { window.cadFail('This browser has 3D graphics (WebGL) turned off or does not support it, so the drawing views cannot open. Turn on hardware acceleration in the browser settings, or try another browser.'); throw e; }
 renderer.autoClear = false;
 const scene = new THREE.Scene(), root = new THREE.Group(); scene.add(root);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 0.8));
