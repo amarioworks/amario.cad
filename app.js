@@ -567,7 +567,7 @@ function refreshProps() {
     <div class="row"><label for="p-snap">Grid snap step</label><input type="text" id="p-snap" value="${esc(fmt(st.snapStep).replace('"', ''))}"></div>
     <div class="row"><label for="p-dimh">Dimension text</label><input type="text" id="p-dimh" value="${esc(fmt(doc.dimH).replace('"', ''))}"></div>
     <p class="note">Nothing selected. Click an object to see its properties. Drag a window left to right to select what is inside it, right to left to select what it crosses.</p>
-    <h3>Mouse and keys</h3><p class="note">Right-drag orbits the Perspective view and pans the flat views. Shift + right-drag pans. Wheel zooms. Right-click or Enter repeats the last command. Esc cancels. Ctrl + Shift + click a face of a solid to select it, then drag its arrow to push or pull, or add its dimensions. On a touch screen: tap objects to select them, then use the bar at the bottom. Drag with one finger to orbit or pan, pinch with two to zoom. While a command asks for a point, tap to place it, or drag to aim a crosshair with snaps and lift to place.</p>
+    <h3>Mouse and keys</h3><p class="note">Right-drag orbits the Perspective view and pans the flat views. Shift + right-drag pans. Wheel zooms, and dragging with the wheel pressed pans. Shift + dragging with the wheel pressed rotates any view; Shift + rolling the wheel turns it left or right. Right-click or Enter repeats the last command. Esc cancels. Ctrl + Shift + click a face of a solid to select it, then drag its arrow to push or pull, or add its dimensions. On a touch screen: tap objects to select them, then use the bar at the bottom. Drag with one finger to orbit or pan, pinch with two to zoom. While a command asks for a point, tap to place it, or drag to aim a crosshair with snaps and lift to place.</p>
     <div class="btns"><button class="btn" data-c="SaveAs">Save drawing</button><button class="btn" data-c="Import">Open or import file</button><button class="btn" data-c="ExportDXF">Export DXF</button><button class="btn" data-c="ExportSTL">Export STL</button><button class="btn" data-c="New">New</button><button class="btn" data-c="Options">Options</button></div>`;
     $('#p-snap').onchange = e => { const n = parseLen(e.target.value); if (n > 0) st.snapStep = n; refreshProps(); };
     $('#p-dimh').onchange = e => { const n = parseLen(e.target.value); if (n > 0) { doc.dimH = n; dirty = true; rebuildAll(); commit(); } };
@@ -1454,7 +1454,7 @@ def('Unlock', async () => { let n = 0; doc.objects.forEach(o => { if (o.locked) 
 const mkCP = (x, y) => ({ x, y, n: x.clone().cross(y) });
 const VIEWDEFS = { Top: { dir: V(0, 0, 1), up: V(0, 1, 0), cp: CP[0], grid: 0 }, Bottom: { dir: V(0, 0, -1), up: V(0, -1, 0), cp: mkCP(V(1, 0, 0), V(0, -1, 0)), grid: 0 }, Front: { dir: V(0, -1, 0), up: V(0, 0, 1), cp: CP[1], grid: 1 }, Back: { dir: V(0, 1, 0), up: V(0, 0, 1), cp: mkCP(V(-1, 0, 0), V(0, 0, 1)), grid: 1 },
   Right: { dir: V(1, 0, 0), up: V(0, 0, 1), cp: CP[2], grid: 2 }, Left: { dir: V(-1, 0, 0), up: V(0, 0, 1), cp: mkCP(V(0, -1, 0), V(0, 0, 1)), grid: 2 } };
-function setView(v, name) { if (name === 'Perspective') { v.ortho = false; v.cam = v.camP; if (!v.cpKeep) { v.cp = CP[0]; v.grid = 0; } } else { const d = VIEWDEFS[name]; if (!d) return; Object.assign(v, d); v.cpKeep = false; v.ortho = true; v.cam = v.camO; } v.name = name; v.el.querySelector('.vt').textContent = name + ' ▾'; draw(); }
+function setView(v, name) { if (name === 'Perspective') { v.ortho = false; v.cam = v.camP; if (v.parAuto) v.par = v.parAuto = false; if (!v.cpKeep) { v.cp = CP[0]; v.grid = 0; } } else { const d = VIEWDEFS[name]; if (!d) return; Object.assign(v, d); v.cpKeep = false; v.ortho = true; v.cam = v.camO; } v.name = name; v.el.querySelector('.vt').textContent = name + ' ▾'; draw(); }
 ['Top', 'Bottom', 'Front', 'Back', 'Right', 'Left', 'Perspective'].forEach(n => def(n, async () => { setView(av, n); if (!doc.objects.length) return; }));
 ['Shaded', 'Wireframe', 'Ghosted'].forEach(n => def(n, async () => { av.display = n.toLowerCase(); $('#dispsel').value = av.display; draw(); }));
 const vmenu = $('#vmenu');
@@ -1965,6 +1965,8 @@ function click(v, x, y, e, touch) {
   if (st.selMenu && cands.length > 1) { pickMenu(v, x, y, cands, i => setSel([i], selMode(i))); return; }
   if (id) setSel([id], selMode(id)); else if (!e.shiftKey && !(req && req.kind === 'objects') && !(touch && req)) setSel([]);
 }
+// turning a flat view: carry on from the same direction and size as a parallel view, and keep drawing on the same plane
+function freeView(v) { if (!v.ortho) return; const d = v.dir.clone().normalize(), size = v.size, cp = v.cp, grid = v.grid; v.cpKeep = true; setView(v, 'Perspective'); v.cp = cp; v.grid = grid; v.par = true; v.parAuto = true; v.dirv = v.upv = null; v.dist = size / (2 * Math.tan(16 * Math.PI / 180)); v.ph = Math.max(-1.5, Math.min(1.5, Math.asin(d.z))); v.th = Math.abs(d.z) > 0.99 ? -Math.PI / 2 : Math.atan2(d.y, d.x); }
 function navigate(v, dx, dy, pan) {
   if (v.ortho || pan) { const s = v.ortho ? v.size / v.h : 2 * v.dist * Math.tan(16 * Math.PI / 180) / v.h; updateCam(v); const right = V().setFromMatrixColumn(v.cam.matrixWorld, 0), up = V().setFromMatrixColumn(v.cam.matrixWorld, 1); v.target.addScaledVector(right, -dx * s).addScaledVector(up, dy * s); }
   else return orbit(v, dx * 0.008, dy * 0.008);
@@ -1982,12 +1984,12 @@ views.forEach(v => {
   const zx = document.createElement('button'); zx.type = 'button'; zx.className = 'zx'; zx.textContent = 'Fit'; zx.setAttribute('aria-label', 'Zoom to fit everything'); zx.addEventListener('pointerdown', e => e.stopPropagation()); zx.addEventListener('click', e => { e.stopPropagation(); zoomExtents(); }); el.appendChild(zx);
   el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('dblclick', e => { if (!req && !isPhone()) maximize(v, !isMax()); });
-  el.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e, v); zoom(v, Math.exp((st.opt.wheelReverse ? -1 : 1) * e.deltaY * 0.0012), p.x, p.y); }, { passive: false });
+  el.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e, v); if (e.shiftKey && !e.ctrlKey) { setActive(v); freeView(v); orbit(v, Math.max(-150, Math.min(150, e.deltaY || e.deltaX)) / 100 * (+st.opt.rotStep || 5) * Math.PI / 180, 0); return; } zoom(v, Math.exp((st.opt.wheelReverse ? -1 : 1) * e.deltaY * 0.0012), p.x, p.y); }, { passive: false });
   el.addEventListener('pointerdown', e => {
     setActive(v); const p = pos(e, v); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
     if (e.pointerType === 'touch') { if (ptrs.size === 2) { xh.style.display = 'none'; setPreview([]); const [a, b] = [...ptrs.values()]; drag = { v, mode: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; } else drag = { v, mode: req && req.kind === 'point' ? 'tpoint' : 'touch', x0: p.x, y0: p.y, lx: e.clientX, ly: e.clientY, moved: false }; if (drag.mode === 'touch') { const d0 = drag; setTimeout(() => { if (drag === d0 && !d0.moved && !req && !running) { d0.moved = true; ctxMenu(v, d0.x0, d0.y0); } }, 550); } return; }
-    if (e.button === 2 || e.button === 1) drag = { v, mode: 'nav', pan: e.shiftKey || e.button === 1, lx: e.clientX, ly: e.clientY, moved: false };
+    if (e.button === 2 || e.button === 1) drag = { v, mode: 'nav', pan: e.shiftKey !== (e.button === 1), turn: e.button === 1 && e.shiftKey, lx: e.clientX, ly: e.clientY, moved: false };
     else if (e.button === 0) drag = { v, mode: 'left', x0: p.x, y0: p.y, moved: false, mvId: !req && !running ? pickObject(v, p.x, p.y, 7) : null };
   });
   el.addEventListener('pointermove', e => {
@@ -1996,7 +1998,7 @@ views.forEach(v => {
     const d = drag;
     if (d.mode === 'pinch' && ptrs.size >= 2) { const [a, b] = [...ptrs.values()], nd = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2; if (d.d > 0 && nd > 0) zoom(d.v, d.d / nd); navigate(d.v, cx - d.cx, cy - d.cy, true); d.d = nd; d.cx = cx; d.cy = cy; return; }
     if (d.mode === 'tpoint') { if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) < 8) return; d.moved = true; const y = p.y - TOUCH_LIFT; hover(v, p.x, y); const R = viewsEl.getBoundingClientRect(), pr = el.getBoundingClientRect(); xh.style.display = 'block'; xh.style.left = (pr.left - R.left + p.x) + 'px'; xh.style.top = (pr.top - R.top + y) + 'px'; return; }
-    if (d.mode === 'nav' || d.mode === 'touch') { const dx = e.clientX - d.lx, dy = e.clientY - d.ly; if (!d.moved && Math.hypot(p.x - (d.x0 ?? p.x), p.y - (d.y0 ?? p.y)) < (d.mode === 'touch' ? 8 : 0) ) return; if (Math.abs(dx) + Math.abs(dy) > 0) { if (d.mode === 'nav' && !d.moved && Math.abs(dx) + Math.abs(dy) < 3) return; d.moved = true; navigate(d.v, dx, dy, d.pan); d.lx = e.clientX; d.ly = e.clientY; } return; }
+    if (d.mode === 'nav' || d.mode === 'touch') { const dx = e.clientX - d.lx, dy = e.clientY - d.ly; if (!d.moved && Math.hypot(p.x - (d.x0 ?? p.x), p.y - (d.y0 ?? p.y)) < (d.mode === 'touch' ? 8 : 0) ) return; if (Math.abs(dx) + Math.abs(dy) > 0) { if (d.mode === 'nav' && !d.moved && Math.abs(dx) + Math.abs(dy) < 3) return; d.moved = true; if (d.turn) freeView(d.v); navigate(d.v, dx, dy, d.pan); d.lx = e.clientX; d.ly = e.clientY; } return; }
     if (d.mode === 'move') { dragMove(d, v, p, e); return; }
     if (d.mode === 'left') { if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) > 5 && !(req && (req.kind === 'point' || req.kind === 'number'))) d.moved = true;
       if (d.moved && d.mvId) { startDragMove(d, v, e); dragMove(d, v, p, e); return; }
