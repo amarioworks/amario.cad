@@ -1,0 +1,2 @@
+# A browser stand-in for the part of Eto that script dialogs use. Dialogs are drawn as HTML inside the CAD page.
+from . import Forms, Drawing

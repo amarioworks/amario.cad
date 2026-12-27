@@ -1,0 +1,361 @@
+import js, asyncio, inspect, traceback
+from pyodide.ffi import create_proxy
+from . import Drawing as _dr
+_doc = js.document
+class _Names(type):
+    def __getattr__(cls, n):
+        if n.startswith('_'): raise AttributeError(n)
+        return n
+class Orientation(metaclass=_Names): pass
+class VerticalAlignment(metaclass=_Names): pass
+class HorizontalAlignment(metaclass=_Names): pass
+class TextAlignment(metaclass=_Names): pass
+class WrapMode(metaclass=_Names): pass
+class WindowStyle(metaclass=_Names): pass
+class WindowState(metaclass=_Names): pass
+class DialogResult(metaclass=_Names): pass
+class MessageBoxButtons(metaclass=_Names): pass
+class MessageBoxType(metaclass=_Names): pass
+class MessageBoxDefaultButton(metaclass=_Names): pass
+class Keys(metaclass=_Names): pass
+class Cursors(metaclass=_Names): pass
+class BorderType(metaclass=_Names): pass
+class _Event:
+    def __init__(self): self.h = []
+    def __iadd__(self, f): self.h.append(f); return self
+    def __isub__(self, f):
+        if f in self.h: self.h.remove(f)
+        return self
+    def fire(self, sender, e=None):
+        for f in list(self.h):
+            try:
+                r = f(sender, e)
+                if inspect.iscoroutine(r): asyncio.ensure_future(r)
+            except Exception: traceback.print_exc()
+def _node(x):
+    if x is None:
+        d = _doc.createElement('div'); d.className = 'eto-space'; return d
+    if isinstance(x, str): x = Label(Text=x)
+    if isinstance(x, (TableCell, StackLayoutItem)): return _node(x.Control)
+    if isinstance(x, Control): return x._el()
+    return _node(str(x))
+class Control:
+    _tag = 'div'; _events = ('MouseDown', 'MouseUp', 'KeyDown', 'GotFocus', 'LostFocus', 'SizeChanged')
+    def __init__(self, *a, **kw):
+        d = self.__dict__; d['el'] = _doc.createElement(self._tag); d['_p'] = {}; d['_keep'] = []
+        for c in type(self).__mro__:
+            for n in getattr(c, '_events', ()): d[n] = _Event()
+        self._init(*a)
+        for k, v in kw.items(): setattr(self, k, v)
+    def _init(self, *a): pass
+    def _el(self): return self.el
+    def _on(self, ev, fn):
+        p = create_proxy(fn); self._keep.append(p); self.el.addEventListener(ev, p)
+    def __setattr__(self, k, v):
+        prop = getattr(type(self), k, None)
+        if isinstance(prop, property): prop.fset(self, v); return
+        self.__dict__[k] = v; st = self.el.style
+        if k == 'Width' and v and v > 0: st.width = '%spx' % v
+        elif k == 'Height' and v and v > 0: st.height = '%spx' % v
+        elif k in ('Size', 'ClientSize', 'MinimumSize') and v is not None:
+            w, h = tuple(v)
+            if w and w > 0: setattr(st, 'minWidth' if k == 'MinimumSize' else 'width', 'min(%spx,100%%)' % w)
+            if h and h > 0 and k == 'MinimumSize': st.minHeight = '%spx' % h
+        elif k == 'Enabled': self._enable(bool(v))
+        elif k == 'Visible': st.display = '' if v else 'none'
+        elif k == 'ToolTip': self.el.title = str(v or '')
+        elif k == 'BackgroundColor' and hasattr(v, 'css'): st.background = v.css()
+        elif k == 'TextColor' and hasattr(v, 'css'): st.color = v.css()
+        elif k == 'Font' and hasattr(v, 'css'): st.font = v.css()
+        elif k == 'Padding' and hasattr(v, 'css'): st.padding = v.css()
+    def __getattr__(self, k):
+        if k.startswith('_'): raise AttributeError(k)
+        return {'Enabled': True, 'Visible': True, 'Tag': None, 'ID': '', 'Parent': None}.get(k) if k in ('Enabled', 'Visible', 'Tag', 'ID', 'Parent') else self._missing(k)
+    def _missing(self, k): raise AttributeError('%s.%s is not available in the browser yet' % (type(self).__name__, k))
+    def _enable(self, on):
+        try: self.el.disabled = not on
+        except Exception: pass
+    def Focus(self): self.el.focus()
+    def Invalidate(self, *a): pass
+    def SuspendLayout(self): pass
+    def ResumeLayout(self): pass
+class _Text(Control):
+    Text = property(lambda s: s.el.textContent, lambda s, v: setattr(s.el, 'textContent', '' if v is None else str(v)))
+class Label(_Text):
+    _tag = 'span'
+    def _init(self, *a): self.el.className = 'eto-label'
+class LinkButton(_Text):
+    _tag = 'a'; _events = ('Click',)
+    def _init(self, *a): self._on('click', lambda e: self.Click.fire(self, e))
+class Button(_Text):
+    _tag = 'button'; _events = ('Click',)
+    def _init(self, *a):
+        self.el.type = 'button'; self.el.className = 'btn'; self._on('click', lambda e: self.Click.fire(self, e))
+        if a and isinstance(a[0], str): self.Text = a[0]
+    def PerformClick(self): self.Click.fire(self, None)
+class TextBox(Control):
+    _tag = 'input'; _events = ('TextChanged', 'TextChanging')
+    def _init(self, *a): self.el.type = 'text'; self._on('input', lambda e: self.TextChanged.fire(self, e))
+    Text = property(lambda s: s.el.value, lambda s, v: setattr(s.el, 'value', '' if v is None else str(v)))
+    PlaceholderText = property(lambda s: s.el.placeholder, lambda s, v: setattr(s.el, 'placeholder', str(v or '')))
+    ReadOnly = property(lambda s: bool(s.el.readOnly), lambda s, v: setattr(s.el, 'readOnly', bool(v)))
+    def SelectAll(self): self.el.select()
+class SearchBox(TextBox): pass
+class PasswordBox(TextBox):
+    def _init(self, *a): TextBox._init(self); self.el.type = 'password'
+class TextArea(TextBox):
+    _tag = 'textarea'
+    def _init(self, *a): self._on('input', lambda e: self.TextChanged.fire(self, e))
+    def Append(self, s, scroll=False): self.el.value = self.el.value + str(s)
+class NumericStepper(Control):
+    _tag = 'input'; _events = ('ValueChanged',)
+    def _init(self, *a): self.el.type = 'number'; self.el.step = 'any'; self.el.value = '0'; self._on('input', lambda e: self.ValueChanged.fire(self, e))
+    def _get(self):
+        try: return float(self.el.value)
+        except Exception: return 0.0
+    Value = property(_get, lambda s, v: setattr(s.el, 'value', str(v)))
+    MinValue = property(lambda s: float(s.el.min or 0), lambda s, v: setattr(s.el, 'min', str(v)))
+    MaxValue = property(lambda s: float(s.el.max or 0), lambda s, v: setattr(s.el, 'max', str(v)))
+    Increment = property(lambda s: 1, lambda s, v: setattr(s.el, 'step', str(v)))
+    DecimalPlaces = property(lambda s: 0, lambda s, v: None)
+    MaximumDecimalPlaces = property(lambda s: 0, lambda s, v: None)
+NumericUpDown = NumericStepper
+class Slider(NumericStepper):
+    def _init(self, *a): NumericStepper._init(self); self.el.type = 'range'; self.el.step = '1'
+class ProgressBar(Control):
+    _tag = 'progress'
+    Value = property(lambda s: float(s.el.value), lambda s, v: setattr(s.el, 'value', v))
+    MaxValue = property(lambda s: float(s.el.max), lambda s, v: setattr(s.el, 'max', v))
+    MinValue = property(lambda s: 0, lambda s, v: None)
+class CheckBox(Control):
+    _tag = 'label'; _events = ('CheckedChanged',)
+    def _init(self, *a):
+        self.el.className = 'eto-check'; d = self.__dict__; d['_i'] = _doc.createElement('input'); self._i.type = 'checkbox'; d['_s'] = _doc.createElement('span'); self.el.append(self._i, self._s)
+        p = create_proxy(lambda e: self.CheckedChanged.fire(self, e)); self._keep.append(p); self._i.addEventListener('change', p)
+    Text = property(lambda s: s._s.textContent, lambda s, v: setattr(s._s, 'textContent', str(v or '')))
+    Checked = property(lambda s: bool(s._i.checked), lambda s, v: setattr(s._i, 'checked', bool(v)))
+    def _enable(self, on): self._i.disabled = not on
+class RadioButton(CheckBox):
+    def _init(self, *a): CheckBox._init(self); self._i.type = 'radio'; self._i.name = 'eto-radio'
+class _Items(list):
+    def __init__(self, owner): list.__init__(self); self._o = owner
+    def Add(self, *a):
+        self.append(a[0]); self._o._fill()
+    def Clear(self):
+        del self[:]; self._o._fill()
+    def Insert(self, i, v): self.insert(i, v); self._o._fill()
+    def Remove(self, v): self.remove(v); self._o._fill()
+    @property
+    def Count(self): return len(self)
+def _txt(v):
+    t = getattr(v, 'Text', None)
+    return str(t if t is not None else v)
+class ListItem:
+    def __init__(self, Text='', Key=None, **k): self.Text, self.Key = Text, Key
+class DropDown(Control):
+    _tag = 'select'; _events = ('SelectedIndexChanged', 'SelectedValueChanged', 'SelectedKeyChanged', 'TextChanged')
+    def _init(self, *a):
+        self.__dict__['Items'] = _Items(self)
+        def ch(e):
+            self.SelectedIndexChanged.fire(self, e); self.SelectedValueChanged.fire(self, e); self.SelectedKeyChanged.fire(self, e); self.TextChanged.fire(self, e)
+        self._on('change', ch)
+    def _fill(self):
+        i = self.el.selectedIndex; self.el.textContent = ''
+        for v in self.Items:
+            o = _doc.createElement('option'); o.textContent = _txt(v); self.el.appendChild(o)
+        self.el.selectedIndex = i if 0 <= i < len(self.Items) else (-1 if not len(self.Items) else self.el.selectedIndex)
+    def _setds(self, v):
+        del self.Items[:]; self.Items.extend(list(v or [])); self._fill()
+    DataStore = property(lambda s: s.Items, _setds)
+    SelectedIndex = property(lambda s: int(s.el.selectedIndex), lambda s, v: setattr(s.el, 'selectedIndex', int(v)))
+    def _getv(self):
+        i = self.el.selectedIndex
+        return self.Items[i] if 0 <= i < len(self.Items) else None
+    def _setv(self, v):
+        for i, x in enumerate(self.Items):
+            if x == v or _txt(x) == _txt(v): self.el.selectedIndex = i; return
+    SelectedValue = property(_getv, _setv)
+    SelectedKey = property(lambda s: (lambda v: None if v is None else (getattr(v, 'Key', None) or _txt(v)))(s._getv()), _setv)
+    Text = property(lambda s: (lambda v: '' if v is None else _txt(v))(s._getv()), _setv)
+class ComboBox(DropDown): pass
+class ListBox(DropDown):
+    def _init(self, *a): DropDown._init(self); self.el.size = 6
+class RadioButtonList(Control):
+    _events = ('SelectedIndexChanged', 'SelectedValueChanged')
+    def _init(self, *a): d = self.__dict__; d['Items'] = _Items(self); d['_sel'] = -1; d['_name'] = 'eto-r%d' % id(self); self.el.className = 'eto-row'
+    def _fill(self):
+        self.el.textContent = ''
+        for i, v in enumerate(self.Items):
+            l = _doc.createElement('label'); l.className = 'eto-check'; r = _doc.createElement('input'); r.type = 'radio'; r.name = self._name; r.checked = i == self._sel; s = _doc.createElement('span'); s.textContent = _txt(v); l.append(r, s)
+            def ch(e, i=i):
+                self.__dict__['_sel'] = i; self.SelectedIndexChanged.fire(self, e); self.SelectedValueChanged.fire(self, e)
+            p = create_proxy(ch); self._keep.append(p); r.addEventListener('change', p); self.el.appendChild(l)
+    def _setds(self, v):
+        del self.Items[:]; self.Items.extend(list(v or [])); self._fill()
+    DataStore = property(lambda s: s.Items, _setds)
+    def _seti(self, v): self.__dict__['_sel'] = int(v); self._fill()
+    SelectedIndex = property(lambda s: s._sel, _seti)
+    SelectedValue = property(lambda s: s.Items[s._sel] if 0 <= s._sel < len(s.Items) else None, lambda s, v: s._seti(list(s.Items).index(v)) if v in s.Items else None)
+    Orientation = property(lambda s: 'Horizontal', lambda s, v: setattr(s.el, 'className', 'eto-col' if str(v) == 'Vertical' else 'eto-row'))
+class Panel(Control):
+    def _setc(self, v):
+        self.__dict__['_content'] = v; self.el.textContent = ''
+        if v is not None: self.el.appendChild(_node(v))
+    Content = property(lambda s: s.__dict__.get('_content'), _setc)
+class Scrollable(Panel):
+    def _init(self, *a): self.el.className = 'eto-scroll'
+class GroupBox(Panel):
+    _tag = 'fieldset'
+    def _init(self, *a): self.__dict__['_lg'] = _doc.createElement('legend'); self.el.appendChild(self._lg)
+    def _setc(self, v):
+        self.__dict__['_content'] = v
+        while self.el.childNodes.length > 1: self.el.removeChild(self.el.lastChild)
+        if v is not None: self.el.appendChild(_node(v))
+    Content = property(lambda s: s.__dict__.get('_content'), _setc)
+    Text = property(lambda s: s._lg.textContent, lambda s, v: setattr(s._lg, 'textContent', str(v or '')))
+class Expander(Panel): pass
+class TabPage(Panel):
+    Text = property(lambda s: s.__dict__.get('_t', ''), lambda s, v: s.__dict__.__setitem__('_t', str(v or '')))
+class TabControl(Control):
+    _events = ('SelectedIndexChanged',)
+    def _init(self, *a): d = self.__dict__; d['Pages'] = _Items(self); d['_i'] = 0
+    def _fill(self):
+        self.el.textContent = ''; bar = _doc.createElement('div'); bar.className = 'eto-tabs'; self.el.appendChild(bar)
+        for i, pg in enumerate(self.Pages):
+            b = _doc.createElement('button'); b.type = 'button'; b.textContent = pg.Text; b.className = 'cur' if i == self._i else ''
+            def go(e, i=i):
+                self.__dict__['_i'] = i; self._fill(); self.SelectedIndexChanged.fire(self, e)
+            p = create_proxy(go); self._keep.append(p); b.addEventListener('click', p); bar.appendChild(b)
+        if self.Pages: self.el.appendChild(self.Pages[min(self._i, len(self.Pages) - 1)]._el())
+    SelectedIndex = property(lambda s: s._i, lambda s, v: (s.__dict__.__setitem__('_i', int(v)), s._fill()) and None)
+class Splitter(Control):
+    def _init(self, *a): self.el.className = 'eto-row'
+    def _el(self):
+        self.el.textContent = ''
+        for k in ('Panel1', 'Panel2'):
+            v = self.__dict__.get(k)
+            if v is not None: self.el.appendChild(_node(v))
+        return self.el
+    def _missing(self, k): return None
+class TableCell:
+    def __init__(self, control=None, scaleWidth=False, **k): self.Control = k.get('Control', control); self.ScaleWidth = k.get('ScaleWidth', scaleWidth)
+class TableRow:
+    def __init__(self, *cells, **k):
+        if len(cells) == 1 and isinstance(cells[0], (list, tuple)): cells = tuple(cells[0])
+        self.Cells = list(k.get('Cells', cells)); self.ScaleHeight = k.get('ScaleHeight', False)
+class _Layout(Control):
+    def _init(self, *a): d = self.__dict__; d['_rows'] = []; d['_dirty'] = True; self.el.className = 'eto-col'
+    def _row(self, items, stretch=True):
+        r = _doc.createElement('div'); r.className = 'eto-row' + ('' if stretch else ' eto-tight')
+        for it in items: r.appendChild(_node(it))
+        return r
+    def _el(self):
+        if self._dirty:
+            self.el.textContent = ''
+            for kind, items in self._rows:
+                if kind == 'row': self.el.appendChild(self._row(items))
+                elif kind == 'sep': self.el.appendChild(self._row(items, False))
+                elif kind == 'one': self.el.appendChild(_node(items))
+            self.__dict__['_dirty'] = False
+        return self.el
+    def _missing(self, k): return None
+class DynamicLayout(_Layout):
+    def AddRow(self, *c): self._rows.append(('row', list(c))); self.__dict__['_dirty'] = True
+    def AddSeparateRow(self, *c): self._rows.append(('sep', list(c))); self.__dict__['_dirty'] = True
+    def Add(self, c=None, *a): self._rows.append(('one', c)); self.__dict__['_dirty'] = True
+    def AddSpace(self, *a): self.Add(None)
+    def AddCentered(self, c, *a, **k): self.AddSeparateRow(None, c, None)
+    def AddAutoSized(self, c, *a, **k): self.AddSeparateRow(c, None)
+    def AddColumn(self, *c):
+        for x in c: self.Add(x)
+    def BeginVertical(self, *a, **k): pass
+    def EndVertical(self): pass
+    def BeginHorizontal(self, *a, **k): pass
+    def EndHorizontal(self): pass
+    def BeginGroup(self, *a, **k): pass
+    def EndGroup(self): pass
+    def BeginCentered(self, *a, **k): pass
+    def EndCentered(self): pass
+    def Create(self): pass
+    def Clear(self): del self._rows[:]; self.__dict__['_dirty'] = True
+class TableLayout(_Layout):
+    def _init(self, *a):
+        _Layout._init(self); self.__dict__['_tr'] = _Items(self)
+        for r in a:
+            if isinstance(r, (list, tuple)) and r and not isinstance(r[0], TableRow): r = [TableRow(*r)]
+            for x in (r if isinstance(r, (list, tuple)) else [r]): self._tr.append(x)
+        self._fill()
+    def _fill(self):
+        del self._rows[:]
+        for r in self._tr:
+            if isinstance(r, TableRow): self._rows.append(('row', r.Cells))
+            elif isinstance(r, (list, tuple)): self._rows.append(('row', list(r)))
+            else: self._rows.append(('one', r))
+        self.__dict__['_dirty'] = True
+    def _setrows(self, v):
+        del self._tr[:]; self._tr.extend(list(v or [])); self._fill()
+    Rows = property(lambda s: s._tr, _setrows)
+class StackLayoutItem:
+    def __init__(self, control=None, *a, **k): self.Control = k.get('Control', control); self.Expand = k.get('Expand', False)
+class StackLayout(_Layout):
+    def _init(self, *a): _Layout._init(self); self.__dict__['Items'] = _Items(self)
+    def _fill(self): self.__dict__['_dirty'] = True
+    def _el(self):
+        self.el.textContent = ''
+        for it in self.Items: self.el.appendChild(_node(it))
+        return self.el
+    Orientation = property(lambda s: 'Vertical', lambda s, v: setattr(s.el, 'className', 'eto-row eto-tight' if str(v) == 'Horizontal' else 'eto-col'))
+class Window(Panel):
+    _tag = 'dialog'; _events = ('Closed', 'Closing', 'Shown', 'Load', 'LoadComplete')
+    def __class_getitem__(cls, item): return cls
+    def _init(self, *a):
+        d = self.__dict__; d['_h'] = _doc.createElement('h2'); d['_body'] = _doc.createElement('div'); d['_foot'] = _doc.createElement('div'); self._foot.className = 'dlgbtns'; self.el.className = 'eto'; self.el.append(self._h, self._body, self._foot)
+        d['PositiveButtons'] = []; d['NegativeButtons'] = []; d['Result'] = None; d['_fut'] = None; d['_open'] = False
+        def esc(e):
+            e.preventDefault(); ab = self.__dict__.get('AbortButton')
+            if ab is not None: ab.PerformClick()
+            else: self.Close()
+        self._on('cancel', esc)
+    Title = property(lambda s: s._h.textContent, lambda s, v: setattr(s._h, 'textContent', str(v or '')))
+    def _setc(self, v): self.__dict__['_content'] = v
+    Content = property(lambda s: s.__dict__.get('_content'), _setc)
+    def _missing(self, k): return None
+    def _build(self):
+        self._body.textContent = ''; self._foot.textContent = ''; c = self.__dict__.get('_content')
+        if c is not None: self._body.appendChild(_node(c))
+        for b in list(self.NegativeButtons) + list(self.PositiveButtons): self._foot.appendChild(_node(b))
+        db = self.__dict__.get('DefaultButton')
+        if db is not None: db.el.classList.add('pri')
+        _doc.body.appendChild(self.el)
+    def Show(self, *a):
+        self._build(); self.__dict__['_open'] = True; self.el.show(); self.el.classList.add('eto-float'); self.Load.fire(self); self.Shown.fire(self)
+    def Close(self, result=None):
+        if result is not None: self.__dict__['Result'] = result
+        if not self._open: return
+        self.__dict__['_open'] = False
+        try: self.el.close()
+        except Exception: pass
+        self.el.remove(); self.Closed.fire(self)
+        if self._fut is not None and not self._fut.done(): self._fut.set_result(self.Result)
+    def BringToFront(self): pass
+class Dialog(Window):
+    async def ShowModal(self, *a):
+        self._build(); self.__dict__['_open'] = True; self.__dict__['_fut'] = asyncio.get_event_loop().create_future(); self.el.showModal(); self.Load.fire(self); self.Shown.fire(self)
+        return await self._fut
+    ShowModalAsync = ShowModal; ShowDialog = ShowModal
+class Form(Window):
+    async def ShowModal(self, *a): self.Show()
+class MessageBox:
+    @staticmethod
+    async def Show(*a, **k):
+        a = [x for x in a if isinstance(x, str) or (x is not None and not isinstance(x, Control))]
+        strs = [x for x in a if isinstance(x, str) and x not in ('OK', 'OKCancel', 'YesNo', 'YesNoCancel', 'Information', 'Warning', 'Error', 'Question')]
+        btn = next((x for x in a if x in ('OK', 'OKCancel', 'YesNo', 'YesNoCancel')), k.get('buttons', 'OK'))
+        d = Dialog(Title=strs[1] if len(strs) > 1 else 'Message'); d.Content = Label(Text=strs[0] if strs else ''); d.Content.el.style.whiteSpace = 'pre-wrap'
+        names = {'OK': ['Ok'], 'OKCancel': ['Cancel', 'Ok'], 'YesNo': ['No', 'Yes'], 'YesNoCancel': ['Cancel', 'No', 'Yes']}[btn]
+        for n in names:
+            b = Button(Text='OK' if n == 'Ok' else n); b.Click += (lambda s, e, n=n: d.Close(n)); d.PositiveButtons.append(b)
+        d.DefaultButton = d.PositiveButtons[-1]; d.Result = names[0]
+        return await d.ShowModal()
+def __getattr__(name):
+    raise AttributeError('Eto.Forms.%s is not available in the browser yet' % name)

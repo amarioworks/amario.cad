@@ -1,0 +1,15 @@
+import js
+from pyodide.ffi import to_js
+_c = js.CADAPI
+def _p(p):
+    p = [float(x) for x in p]
+    return to_js((p + [0.0, 0.0, 0.0])[:3])
+def cabinet(type='base', at=(0, 0, 0), **settings):
+    """Build a cabinet. Settings: width, height, depth, thickness, back_thickness, door_thickness,
+    toe_kick_height, toe_kick_recess, shelves, doors, drawers, joint ('blind', 'dado' or 'butt'). Returns the part ids."""
+    d = dict(settings); d['type'] = type; d['at'] = [float(x) for x in at]
+    return _c.cabinet(to_js(d, dict_converter=js.Object.fromEntries)).to_py()
+def box(corner, width, depth, height): return _c.addBox(_p(corner), float(width), float(depth), float(height))
+def cylinder(center, radius, height): return _c.addCylinder(_p(center), float(radius), float(height))
+def parts(): return _c.parts().to_py()
+def fmt(inches): return _c.fmt(float(inches))

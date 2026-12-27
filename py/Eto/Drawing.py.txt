@@ -1,0 +1,65 @@
+class _Names(type):
+    def __getattr__(cls, n):
+        if n.startswith('_'): raise AttributeError(n)
+        return cls._make(n)
+class Size:
+    def __init__(self, w=0, h=0): self.Width, self.Height = w, h
+    def __iter__(self): return iter((self.Width, self.Height))
+SizeF = Size
+class Point:
+    def __init__(self, x=0, y=0): self.X, self.Y = x, y
+PointF = Point
+class Rectangle:
+    def __init__(self, x=0, y=0, w=0, h=0): self.X, self.Y, self.Width, self.Height = x, y, w, h
+RectangleF = Rectangle
+class Padding:
+    def __init__(self, *a):
+        a = a or (0,)
+        if len(a) == 1: a = (a[0],) * 4
+        elif len(a) == 2: a = (a[0], a[1], a[0], a[1])
+        self.Left, self.Top, self.Right, self.Bottom = a[:4]
+    def css(self): return '%spx %spx %spx %spx' % (self.Top, self.Right, self.Bottom, self.Left)
+class Color:
+    def __init__(self, r=0, g=0, b=0, a=1.0, name=None): self.R, self.G, self.B, self.A, self._name = r, g, b, a, name
+    @staticmethod
+    def FromArgb(r, g=None, b=None, a=255):
+        if g is None: return Color(((r >> 16) & 255) / 255.0, ((r >> 8) & 255) / 255.0, (r & 255) / 255.0)
+        return Color(r / 255.0, g / 255.0, b / 255.0, a / 255.0)
+    @staticmethod
+    def FromRgb(v): return Color.FromArgb(v)
+    @staticmethod
+    def FromGrayscale(v, a=1.0): return Color(v, v, v, a)
+    @staticmethod
+    def Parse(s): return Color(name=str(s))
+    def css(self):
+        if self._name: return self._name
+        return 'rgba(%d,%d,%d,%.3f)' % (round(self.R * 255), round(self.G * 255), round(self.B * 255), self.A)
+class Colors(metaclass=_Names):
+    @classmethod
+    def _make(cls, n): return Color(name=n.lower())
+class SystemColors(metaclass=_Names):
+    @classmethod
+    def _make(cls, n): return Color(name='inherit')
+class FontStyle(metaclass=_Names):
+    @classmethod
+    def _make(cls, n): return n
+class FontDecoration(FontStyle): pass
+class Font:
+    def __init__(self, family='sans-serif', size=10, style='None', *a, **k): self.Family, self.Size, self.Style = family, size, style
+    def css(self): return ('bold ' if 'Bold' in str(self.Style) else '') + ('italic ' if 'Italic' in str(self.Style) else '') + '%spt %s' % (self.Size, self.Family if isinstance(self.Family, str) else 'sans-serif')
+class Fonts:
+    @staticmethod
+    def Sans(size=10, style='None', *a): return Font('sans-serif', size, style)
+    @staticmethod
+    def Serif(size=10, style='None', *a): return Font('serif', size, style)
+    @staticmethod
+    def Monospace(size=10, style='None', *a): return Font('monospace', size, style)
+class SystemFonts:
+    @staticmethod
+    def Default(size=10, *a): return Font('sans-serif', size or 10)
+    @staticmethod
+    def Bold(size=10, *a): return Font('sans-serif', size or 10, 'Bold')
+    @staticmethod
+    def Label(size=10, *a): return Font('sans-serif', size or 10)
+def __getattr__(name):
+    raise AttributeError('Eto.Drawing.%s is not available in the browser yet' % name)

@@ -1,0 +1,23 @@
+"""A small stand-in for scriptcontext: sticky, escape_test and a minimal doc."""
+sticky = {}
+id = 1
+def escape_test(throw_exception=True, reset=False): return False
+def _rs():
+    import rhinoscriptsyntax as rs
+    return rs
+class _Views(object):
+    def Redraw(self): pass
+class _Objects(object):
+    def AddPoint(self, *p): return _rs().AddPoint(p[0] if len(p) == 1 else p)
+    def AddLine(self, a, b=None): return _rs().AddLine(a.From, a.To) if b is None else _rs().AddLine(a, b)
+    def AddPolyline(self, pts): return _rs().AddPolyline(pts)
+    def AddCircle(self, plane_or_center, radius): return _rs().AddCircle(plane_or_center, radius)
+    def Delete(self, object_id, quiet=True): return _rs().DeleteObject(object_id)
+    def Select(self, object_id, select=True): return _rs().SelectObject(object_id) if select else _rs().UnselectObject(object_id)
+    def UnselectAll(self): return _rs().UnselectAllObjects()
+class _Doc(object):
+    Views = _Views(); Objects = _Objects()
+    ModelAbsoluteTolerance = 0.001; ModelAngleToleranceRadians = 0.017453292519943295; ModelAngleToleranceDegrees = 1.0
+    Name = 'Untitled'; Path = ''
+    def __getattr__(self, name): raise AttributeError('sc.doc.%s is not available in this program. Use rhinoscriptsyntax functions instead.' % name)
+doc = _Doc()

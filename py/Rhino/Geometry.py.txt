@@ -1,0 +1,153 @@
+"""A small stand-in for Rhino.Geometry: points, vectors, planes, lines and transforms."""
+import math
+
+def _xyz(a):
+    if isinstance(a, Plane): a = a.Origin
+    v = [float(x) for x in a]
+    return (v + [0.0, 0.0, 0.0])[:3]
+
+class Point3d(object):
+    __slots__ = ('X', 'Y', 'Z')
+    def __init__(self, x=0.0, y=0.0, z=0.0):
+        if hasattr(x, '__iter__'): x, y, z = _xyz(x)
+        self.X, self.Y, self.Z = float(x), float(y), float(z)
+    def __iter__(self): return iter((self.X, self.Y, self.Z))
+    def __len__(self): return 3
+    def __getitem__(self, i): return (self.X, self.Y, self.Z)[i]
+    def __setitem__(self, i, v): setattr(self, 'XYZ'[i], float(v))
+    def __add__(self, o): a = _xyz(o); return type(self)(self.X + a[0], self.Y + a[1], self.Z + a[2])
+    __radd__ = __add__
+    def __sub__(self, o):
+        a = _xyz(o); r = (self.X - a[0], self.Y - a[1], self.Z - a[2])
+        return Vector3d(*r) if type(o) is Point3d or isinstance(self, Vector3d) else Point3d(*r)
+    def __mul__(self, k):
+        if hasattr(k, '__iter__'): a = _xyz(k); return self.X * a[0] + self.Y * a[1] + self.Z * a[2]
+        return type(self)(self.X * k, self.Y * k, self.Z * k)
+    __rmul__ = __mul__
+    def __truediv__(self, k): return type(self)(self.X / k, self.Y / k, self.Z / k)
+    def __neg__(self): return type(self)(-self.X, -self.Y, -self.Z)
+    def __eq__(self, o):
+        try: a = _xyz(o)
+        except Exception: return False
+        return abs(self.X - a[0]) < 1e-9 and abs(self.Y - a[1]) < 1e-9 and abs(self.Z - a[2]) < 1e-9
+    def __ne__(self, o): return not self.__eq__(o)
+    def __hash__(self): return hash((round(self.X, 9), round(self.Y, 9), round(self.Z, 9)))
+    def __repr__(self): return '%g,%g,%g' % (self.X, self.Y, self.Z)
+    def DistanceTo(self, o): a = _xyz(o); return math.sqrt((self.X - a[0]) ** 2 + (self.Y - a[1]) ** 2 + (self.Z - a[2]) ** 2)
+    def EpsilonEquals(self, o, eps): return self.DistanceTo(o) <= eps
+    def Transform(self, xf): self.X, self.Y, self.Z = xf.apply(self, isinstance(self, Vector3d))
+Point3d.Origin = Point3d(0, 0, 0)
+
+class Vector3d(Point3d):
+    __slots__ = ()
+    @property
+    def Length(self): return math.sqrt(self.X ** 2 + self.Y ** 2 + self.Z ** 2)
+    @property
+    def IsZero(self): return self.Length < 1e-12
+    def Unitize(self):
+        l = self.Length
+        if l < 1e-300: return False
+        self.X /= l; self.Y /= l; self.Z /= l; return True
+    def Reverse(self): self.X, self.Y, self.Z = -self.X, -self.Y, -self.Z; return True
+    def Rotate(self, angle_radians, axis):
+        k = Vector3d(*_xyz(axis)); k.Unitize(); c, s = math.cos(angle_radians), math.sin(angle_radians)
+        cr = Vector3d.CrossProduct(k, self); d = k * self
+        r = [self[i] * c + cr[i] * s + k[i] * d * (1 - c) for i in range(3)]
+        self.X, self.Y, self.Z = r; return True
+    @staticmethod
+    def CrossProduct(a, b): a, b = _xyz(a), _xyz(b); return Vector3d(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    @staticmethod
+    def VectorAngle(a, b):
+        a, b = Vector3d(*_xyz(a)), Vector3d(*_xyz(b))
+        if a.IsZero or b.IsZero: return 0.0
+        return math.acos(max(-1.0, min(1.0, (a * b) / (a.Length * b.Length))))
+Vector3d.XAxis, Vector3d.YAxis, Vector3d.ZAxis, Vector3d.Zero = Vector3d(1, 0, 0), Vector3d(0, 1, 0), Vector3d(0, 0, 1), Vector3d(0, 0, 0)
+
+class Plane(object):
+    def __init__(self, origin=None, xaxis=None, yaxis=None):
+        if isinstance(origin, Plane): origin, xaxis, yaxis = origin.Origin, origin.XAxis, origin.YAxis
+        self.Origin = Point3d(*_xyz(origin)) if origin is not None else Point3d(0, 0, 0)
+        x = Vector3d(*_xyz(xaxis)) if xaxis is not None else Vector3d(1, 0, 0)
+        if yaxis is None:  # Plane(origin, normal)
+            if xaxis is None: y = Vector3d(0, 1, 0)
+            else:
+                n = x; n.Unitize(); x = Vector3d.CrossProduct((0, 0, 1), n)
+                if x.IsZero: x = Vector3d(1, 0, 0)
+                x.Unitize(); y = Vector3d.CrossProduct(n, x)
+        else: y = Vector3d(*_xyz(yaxis))
+        x.Unitize(); z = Vector3d.CrossProduct(x, y); z.Unitize(); y = Vector3d.CrossProduct(z, x)
+        self.XAxis, self.YAxis, self.ZAxis = x, y, z
+    @property
+    def Normal(self): return self.ZAxis
+    def __getitem__(self, i): return (self.Origin, self.XAxis, self.YAxis, self.ZAxis)[i]
+    def __iter__(self): return iter((self.Origin, self.XAxis, self.YAxis, self.ZAxis))
+    def __len__(self): return 4
+    def PointAt(self, u, v, w=0.0): return self.Origin + self.XAxis * u + self.YAxis * v + self.ZAxis * w
+    def __repr__(self): return 'Origin=%r XAxis=%r YAxis=%r ZAxis=%r' % (self.Origin, self.XAxis, self.YAxis, self.ZAxis)
+class _PlaneConst(object):
+    def __init__(self, x, y): self.x, self.y = x, y
+    def __get__(self, obj, cls): return Plane((0, 0, 0), self.x, self.y)
+Plane.WorldXY, Plane.WorldYZ, Plane.WorldZX = _PlaneConst((1, 0, 0), (0, 1, 0)), _PlaneConst((0, 1, 0), (0, 0, 1)), _PlaneConst((0, 0, 1), (1, 0, 0))
+
+class Line(object):
+    def __init__(self, a, b): self.From, self.To = Point3d(*_xyz(a)), Point3d(*_xyz(b))
+    @property
+    def Length(self): return self.From.DistanceTo(self.To)
+    @property
+    def Direction(self): return self.To - self.From
+    def PointAt(self, t): return self.From + (self.To - self.From) * t
+    def __iter__(self): return iter((self.From, self.To))
+    def __getitem__(self, i): return (self.From, self.To)[i]
+
+class Interval(object):
+    def __init__(self, t0, t1): self.T0, self.T1 = float(t0), float(t1)
+    Min = property(lambda s: min(s.T0, s.T1)); Max = property(lambda s: max(s.T0, s.T1))
+    Length = property(lambda s: s.T1 - s.T0); Mid = property(lambda s: (s.T0 + s.T1) / 2)
+    def __getitem__(self, i): return (self.T0, self.T1)[i]
+    def __iter__(self): return iter((self.T0, self.T1))
+
+class BoundingBox(object):
+    def __init__(self, mn, mx): self.Min, self.Max = Point3d(*_xyz(mn)), Point3d(*_xyz(mx))
+    @property
+    def Center(self): return (self.Min + self.Max) * 0.5
+    @property
+    def Diagonal(self): return self.Max - self.Min
+    def GetCorners(self):
+        a, b = self.Min, self.Max
+        return [Point3d(x, y, z) for z in (a.Z, b.Z) for x, y in ((a.X, a.Y), (b.X, a.Y), (b.X, b.Y), (a.X, b.Y))]
+
+class Transform(object):
+    def __init__(self, m=None): self.M = [list(r) for r in m] if m else [[1.0 if i == j else 0.0 for j in range(4)] for i in range(4)]
+    def __getitem__(self, ij): return self.M[ij[0]][ij[1]] if isinstance(ij, tuple) else self.M[ij]
+    def __mul__(self, o): return Transform([[sum(self.M[i][k] * o.M[k][j] for k in range(4)) for j in range(4)] for i in range(4)])
+    def flat(self): return [float(self.M[i][j]) for i in range(4) for j in range(4)]
+    def apply(self, p, as_vector=False):
+        a = _xyz(p) + [0.0 if as_vector else 1.0]
+        return [sum(self.M[i][k] * a[k] for k in range(4)) for i in range(3)]
+    @staticmethod
+    def Translation(*a):
+        v = _xyz(a[0]) if len(a) == 1 else [float(x) for x in a]; t = Transform()
+        for i in range(3): t.M[i][3] = v[i]
+        return t
+    @staticmethod
+    def Scale(center, *f):
+        c = _xyz(center); s = [float(f[0])] * 3 if len(f) == 1 else [float(x) for x in f]; t = Transform()
+        for i in range(3): t.M[i][i] = s[i]; t.M[i][3] = c[i] * (1 - s[i])
+        return t
+    @staticmethod
+    def Rotation(angle_radians, axis, center):
+        k = Vector3d(*_xyz(axis)); k.Unitize(); c, s = math.cos(angle_radians), math.sin(angle_radians); x, y, z = k
+        r = [[c + x * x * (1 - c), x * y * (1 - c) - z * s, x * z * (1 - c) + y * s], [y * x * (1 - c) + z * s, c + y * y * (1 - c), y * z * (1 - c) - x * s], [z * x * (1 - c) - y * s, z * y * (1 - c) + x * s, c + z * z * (1 - c)]]
+        o = _xyz(center); t = Transform()
+        for i in range(3):
+            for j in range(3): t.M[i][j] = r[i][j]
+            t.M[i][3] = o[i] - sum(r[i][j] * o[j] for j in range(3))
+        return t
+    @staticmethod
+    def Mirror(point, normal):
+        n = Vector3d(*_xyz(normal)); n.Unitize(); p = _xyz(point); d = sum(n[i] * p[i] for i in range(3)); t = Transform()
+        for i in range(3):
+            for j in range(3): t.M[i][j] = (1.0 if i == j else 0.0) - 2 * n[i] * n[j]
+            t.M[i][3] = 2 * d * n[i]
+        return t
+Transform.Identity = Transform()

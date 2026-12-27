@@ -1,0 +1,1 @@
+raise ImportError("'System' is part of Rhino itself and is not available in this program. Scripts here can use rhinoscriptsyntax, scriptcontext and basic Rhino.Geometry.")
